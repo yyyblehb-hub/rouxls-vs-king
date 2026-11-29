@@ -26,8 +26,7 @@
     </div>
   </section>
 
-  <section id="screen-create" class="screen" aria-label="create lobby">
-    <div class="stage"><img src="assets/scene.jpg" alt=""></div>
+  <section id="screen-create" class="screen tall" aria-label="create lobby">
     <div class="boxes">
       <div class="box dialogue">
         <p class="caption">who is in your lobby</p>
@@ -37,22 +36,21 @@
           <li id="p2-slot" class="empty"><span class="dot"></span><span id="p2-text">p2 &mdash; not in lobby</span></li>
         </ul>
       </div>
-      <div class="box options">
-        <button class="opt sel" type="button" data-action="start">start</button>
-        <button class="opt" type="button" data-action="back">back</button>
+      <div class="menu-choices">
+        <button class="opt menu-choice sel" type="button" data-action="start">start</button>
+        <button class="opt menu-choice" type="button" data-action="back">back</button>
       </div>
     </div>
   </section>
 
-  <section id="screen-join" class="screen" aria-label="join lobby">
-    <div class="stage"><img src="assets/scene.jpg" alt=""></div>
+  <section id="screen-join" class="screen tall" aria-label="join lobby">
     <div class="boxes">
       <div class="box dialogue">
         <p class="line" id="join-line"></p>
         <input id="room-code-input" class="room-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="room code">
       </div>
-      <div class="box options">
-        <button class="opt sel" type="button" data-action="back">back</button>
+      <div class="menu-choices">
+        <button class="opt menu-choice sel" type="button" data-action="back">back</button>
       </div>
     </div>
   </section>

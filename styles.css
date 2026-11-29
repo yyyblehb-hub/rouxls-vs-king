@@ -118,6 +118,14 @@ body {
   gap: 6px;
 }
 
+/* the frame from the reference art: thin white line + corner ornaments */
+.box.dialogue {
+  border: 26px solid transparent;
+  border-image: url("assets/box.png") 30 fill stretch;
+  background: none;
+  padding: 0 clamp(4px, 1vmin, 10px) clamp(6px, 1.2vmin, 12px);
+}
+
 .options {
   flex: 1 1 0;
   display: flex;
@@ -178,6 +186,24 @@ body {
 
 /* ---------- menu: dialogue under the shopkeeper ---------- */
 
+#screen-menu {
+  padding: 0;
+}
+
+/* create / join: their own screen, content centred in the upper half */
+.screen.tall {
+  align-items: center;
+  justify-content: flex-start;
+  padding: clamp(18px, 7vh, 96px) clamp(6px, 1.6vmin, 20px) clamp(8px, 2vmin, 20px);
+}
+
+.screen.tall .boxes {
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: min(100%, 640px);
+  margin-top: 0;
+}
+
 #screen-menu .stage {
   flex: 0 0 auto;
   width: min(100%, calc(58vh * 2119 / 1262));
@@ -218,21 +244,22 @@ body {
 
 .menu-choice {
   font: inherit;
-  font-size: clamp(16px, 2.5vmin, 26px);
+  font-size: clamp(15px, 2.4vmin, 24px);
   line-height: 1;
   text-align: left;
   color: var(--ink);
   background: #000;
-  border: 3px solid var(--ink);
-  padding: clamp(10px, 2vmin, 18px) clamp(12px, 2.4vmin, 22px);
-  min-height: 48px;
+  border: 12px solid transparent;
+  border-image: url("assets/box.png") 30 fill stretch;
+  padding: 0 clamp(6px, 1.6vmin, 14px) 2px;
+  min-height: 58px;
   cursor: pointer;
 }
 
 .menu-choice.sel,
 .menu-choice:hover {
   color: var(--accent);
-  border-color: var(--accent);
+  filter: brightness(1.35);
 }
 
 /* ---------- lobby ---------- */
