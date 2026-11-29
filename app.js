@@ -52,6 +52,27 @@ function go(name) {
   state.screen = name;
   next.classList.add("is-on");
   enter(name);
+  if (name === "menu") requestAnimationFrame(paintMenuMore);
+}
+
+/* thick down arrow: only shows while the menu has options below the fold */
+const menuMore = document.getElementById("menu-more");
+const menuScreen = document.getElementById("screen-menu");
+
+function paintMenuMore() {
+  if (!menuMore || !menuScreen) return;
+  const below = menuScreen.scrollHeight - menuScreen.scrollTop - menuScreen.clientHeight;
+  const more = below > 6;
+  menuMore.classList.toggle("is-on", more);
+  menuScreen.classList.toggle("has-more", more);
+}
+
+if (menuMore && menuScreen) {
+  menuScreen.addEventListener("scroll", paintMenuMore, { passive: true });
+  window.addEventListener("resize", paintMenuMore);
+  menuMore.addEventListener("click", function () {
+    menuScreen.scrollBy({ top: Math.round(menuScreen.clientHeight * 0.55), behavior: "smooth" });
+  });
 }
 
 function enter(name) {

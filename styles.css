@@ -194,6 +194,15 @@ body {
 
 #screen-menu {
   overflow-y: auto;
+  scrollbar-width: none;
+}
+
+#screen-menu::-webkit-scrollbar {
+  display: none;
+}
+
+#screen-menu.has-more {
+  padding-bottom: 52px;
 }
 
 #screen-menu .stage {
@@ -202,6 +211,45 @@ body {
   height: auto;
   aspect-ratio: 2119 / 1262;
   margin: clamp(12px, 2.4vh, 28px) 0 0;
+}
+
+.menu-more {
+  display: none;
+  position: sticky;
+  bottom: 2px;
+  flex: 0 0 auto;
+  width: min(56%, 220px);
+  height: 42px;
+  margin: 4px auto 2px;
+  padding: 0;
+  border: 0;
+  background: #000000;
+  cursor: pointer;
+}
+
+.menu-more.is-on {
+  display: block;
+}
+
+.menu-more .chev {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 0 auto;
+  border-right: 9px solid var(--ink);
+  border-bottom: 9px solid var(--ink);
+  transform: rotate(45deg);
+  animation: menu-chev 1.3s ease-in-out infinite;
+}
+
+@keyframes menu-chev {
+  0%,
+  100% {
+    transform: translateY(-5px) rotate(45deg);
+  }
+  50% {
+    transform: translateY(5px) rotate(45deg);
+  }
 }
 
 #screen-menu .menu-boxes {
