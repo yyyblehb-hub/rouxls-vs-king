@@ -565,6 +565,7 @@ function knockOut() {
   audio.winSound();
   renderWin(winner);
   go("win");
+  audio.setSilent(false);
   audio.win(characterOf(winner).id);
 }
 

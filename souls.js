@@ -61,6 +61,12 @@ const audio = (function () {
     const el = element();
     if (mode === kind && !el.paused) return;
 
+    // a pending victory clip must not pause the new track when its 5s run out
+    if (winTimer) {
+      clearTimeout(winTimer);
+      winTimer = 0;
+    }
+
     queue = tracks.slice();
     index = 0;
     mode = kind;
