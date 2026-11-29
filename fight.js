@@ -262,6 +262,8 @@ function paintFighter(prefix, player) {
 function renderFight() {
   if (state.ko) return;
 
+  updateChatButton();
+
   const kr = fight.kround;
 
   if (kr && kr.active && fight.turn === kr.owner) fight.turn = kr.target;
@@ -1404,3 +1406,99 @@ function makeChainmail(stage, api, options) {
     },
   };
 }
+
+/* ---------- mid-fight chat ---------- */
+
+function chatSlot() {
+  return NET.online ? NET.mine() : "p1";
+}
+
+function chatCard(slot) {
+  return document.getElementById(slot === "p2" ? "fb" : "fa");
+}
+
+function appendChatLine(slot, text) {
+  const log = document.getElementById("chat-log");
+  if (!log) return;
+
+  const line = document.createElement("p");
+  line.className = "chat-line chat-" + (slot === "p2" ? "p2" : "p1");
+
+  const who = document.createElement("b");
+  who.className = "chat-who";
+  who.textContent = characterOf(slot).name;
+
+  line.appendChild(who);
+  line.appendChild(document.createTextNode(" " + text));
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+function showChatBubble(slot, text) {
+  const card = chatCard(slot);
+  if (!card) return;
+  const bubble = card.querySelector(".fbubble");
+  if (!bubble) return;
+
+  bubble.textContent = text.length > 90 ? text.slice(0, 88) + "…" : text;
+  bubble.classList.add("on");
+  clearTimeout(bubble.hideTimer);
+  bubble.hideTimer = setTimeout(function () {
+    bubble.classList.remove("on");
+  }, 4200);
+}
+
+function openChat(open) {
+  const panel = document.getElementById("chat-panel");
+  const input = document.getElementById("chat-input");
+  if (!panel) return;
+  panel.hidden = !open;
+  if (open) input.focus();
+  else input.blur();
+}
+
+function updateChatButton() {
+  const button = document.getElementById("chat-btn");
+  if (!button) return;
+  button.hidden = !NET.online;
+  if (!NET.online) openChat(false);
+}
+
+function sendChat() {
+  const input = document.getElementById("chat-input");
+  const text = input.value.trim().slice(0, 120);
+  if (!text) return;
+
+  input.value = "";
+  const slot = chatSlot();
+  NET.send("chat", { text: text });
+  appendChatLine(slot, text);
+  showChatBubble(slot, text);
+}
+
+document.getElementById("chat-btn").addEventListener("click", function () {
+  openChat(document.getElementById("chat-panel").hidden);
+});
+
+document.getElementById("chat-close").addEventListener("click", function () {
+  openChat(false);
+});
+
+document.getElementById("chat-form").addEventListener("submit", function (event) {
+  event.preventDefault();
+  sendChat();
+});
+
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Escape") return;
+  const panel = document.getElementById("chat-panel");
+  if (panel && !panel.hidden) openChat(false);
+});
+
+NET.on("chat", function (message) {
+  if (!message.text) return;
+  const text = String(message.text).slice(0, 120);
+  const slot = NET.other();
+  appendChatLine(slot, text);
+  showChatBubble(slot, text);
+});

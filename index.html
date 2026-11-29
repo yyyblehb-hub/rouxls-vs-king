@@ -119,6 +119,7 @@
       <div class="fighter" id="fa">
         <span class="ftag">p1</span>
         <div class="fsprite"></div>
+        <div class="fbubble" aria-live="polite"></div>
         <span class="fname">&mdash;</span>
         <div class="meter hp"><i></i></div>
         <span class="mnum hpnum">20/20 hp</span>
@@ -132,6 +133,7 @@
       <div class="fighter" id="fb">
         <span class="ftag">p2</span>
         <div class="fsprite"></div>
+        <div class="fbubble" aria-live="polite"></div>
         <span class="fname">&mdash;</span>
         <div class="meter hp"><i></i></div>
         <span class="mnum hpnum">20/20 hp</span>
@@ -142,6 +144,19 @@
     <div class="box options attackbox">
       <p class="caption" id="attack-for"></p>
       <div id="attack-list"></div>
+    </div>
+
+    <button class="chat-btn" id="chat-btn" type="button" aria-label="open chat" hidden>chat</button>
+    <div class="chat-panel" id="chat-panel" hidden>
+      <div class="chat-head">
+        <span>chat</span>
+        <button class="chat-close" id="chat-close" type="button" aria-label="close chat">&times;</button>
+      </div>
+      <div class="chat-log" id="chat-log"></div>
+      <form class="chat-form" id="chat-form" autocomplete="off">
+        <input id="chat-input" type="text" maxlength="120" placeholder="say something" aria-label="chat message">
+        <button type="submit">send</button>
+      </form>
     </div>
   </section>
 
