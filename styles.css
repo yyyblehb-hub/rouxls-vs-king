@@ -178,6 +178,15 @@ body {
 
 /* ---------- menu: dialogue under the shopkeeper ---------- */
 
+#screen-menu .stage img {
+  object-fit: cover;
+  object-position: center;
+}
+
+#screen-menu .boxes {
+  margin-top: 0;
+}
+
 .menu-boxes {
   flex: 0 0 auto;
   flex-direction: column;
