@@ -41,15 +41,6 @@ const state = {
   advancing: false,
 };
 
-/* diamond corners on every box */
-document.querySelectorAll(".box").forEach(function (box) {
-  ["tl", "tr", "bl", "br"].forEach(function (pos) {
-    const corner = document.createElement("i");
-    corner.className = "corner " + pos;
-    box.appendChild(corner);
-  });
-});
-
 /* ---------- screens ---------- */
 
 function go(name) {
