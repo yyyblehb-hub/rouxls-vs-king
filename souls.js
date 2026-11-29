@@ -10,6 +10,7 @@ const audio = (function () {
     menu: "assets/themes/menu.mp3",
     rouxls: "assets/themes/rouxls.mp3",
     king: "assets/themes/king.mp3",
+    kround: "assets/themes/kround.mp3",
   };
 
   let ctx = null;
@@ -83,7 +84,7 @@ const audio = (function () {
   function fight(kind) {
     if (kind === "king") set("fight:king", [THEMES.king]);
     else if (kind === "rouxls") set("fight:rouxls", [THEMES.rouxls]);
-    else set("fight:alt", [THEMES.rouxls, THEMES.king]);
+    else set("fight:alt", [THEMES.rouxls, THEMES.king, THEMES.kround]);
   }
 
   function winSound() {

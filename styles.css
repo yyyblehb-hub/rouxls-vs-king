@@ -1263,6 +1263,10 @@ body {
   image-rendering: pixelated;
 }
 
+.vopt img.char-sprite {
+  object-fit: contain;
+}
+
 .vopt.both {
   padding: 6px 10px;
   align-self: stretch;

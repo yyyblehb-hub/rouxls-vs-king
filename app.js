@@ -6,7 +6,7 @@ const CHARACTERS = [
     name: "k round",
     src: "assets/kround-idle.png",
     sprite: true,
-    theme: "king",
+    theme: "kround",
   },
 ];
 
@@ -362,7 +362,9 @@ function voteOutcome() {
 
 function resolveTheme() {
   const outcome = voteOutcome();
-  if (outcome === "draw") return Math.random() < 0.5 ? "rouxls" : "king";
+  if (outcome === "draw") {
+    return ["rouxls", "king", "kround"][Math.floor(Math.random() * 3)];
+  }
   if (outcome === "none") return "alt";
   return outcome;
 }
