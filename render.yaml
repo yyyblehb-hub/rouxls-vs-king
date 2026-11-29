@@ -4,3 +4,13 @@ services:
     name: rouxls-vs-king
     runtime: static
     staticPublishPath: ./
+
+  # Room relay for online play: one WebSocket room per match, two players each.
+  - type: web
+    name: rouxls-vs-king-rooms
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /health

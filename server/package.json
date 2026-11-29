@@ -1,0 +1,17 @@
+{
+  "name": "rouxls-vs-king-rooms",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Two-player room relay for rouxls vs king",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
