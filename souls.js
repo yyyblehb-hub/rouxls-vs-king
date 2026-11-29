@@ -6,11 +6,13 @@
 /* ---------- sound ---------- */
 
 const audio = (function () {
+  // Themes live outside the site bundle (10 MiB deploy cap) and stream on demand.
+  const AUDIO_BASE = "https://rouxls-vs-king.onrender.com";
   const THEMES = {
-    menu: "assets/themes/menu.mp3",
-    rouxls: "assets/themes/rouxls.mp3",
-    king: "assets/themes/king.mp3",
-    kround: "assets/themes/kround.mp3",
+    menu: AUDIO_BASE + "/assets/themes/menu.mp3",
+    rouxls: AUDIO_BASE + "/assets/themes/rouxls.mp3",
+    king: AUDIO_BASE + "/assets/themes/king.mp3",
+    kround: AUDIO_BASE + "/assets/themes/kround.mp3",
   };
 
   let ctx = null;

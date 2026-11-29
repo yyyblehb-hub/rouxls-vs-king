@@ -290,11 +290,7 @@ function heartMarkup() {
 }
 
 function spadeMarkup() {
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">' +
-    '<path d="M12 1.6c0 0-6.6 6.4-6.6 10.2 0 2.2 1.7 3.8 3.7 3.8 .9 0 1.7-.3 2.3-.9l-1.4 6.9h4l-1.4-6.9c.6.6 1.4.9 2.3.9 2 0 3.7-1.6 3.7-3.8C18.6 8 12 1.6 12 1.6Z"/>' +
-    "</svg>"
-  );
+  return '<img class="spade-img" src="assets/spade.png" alt="" draggable="false">';
 }
 
 /* ---------- fight screen ---------- */
