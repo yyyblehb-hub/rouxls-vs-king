@@ -1,0 +1,41 @@
+name: sync-build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pull the deployed build
+        run: |
+          set -euo pipefail
+          BASE="https://rouxls-vs-king-hs4cmw.freebuff.site"
+          for f in index.html styles.css app.js souls.js fight.js; do
+            curl -fsSL "$BASE/$f" -o "$f"
+          done
+          mkdir -p assets/fonts assets/themes
+          for f in scene.jpg rouxls.jpg king.jpg box.svg chain-king.png chain-seg.png \
+                   kround-idle.png kround-bow.png kround-jump.png kround-stomp.png sparkle.png \
+                   prop-duck.png prop-chair.png prop-cloud.png vanish.mp3 \
+                   fonts/determination-mono.ttf themes/rouxls.mp3 themes/king.mp3; do
+            curl -fsSL "$BASE/assets/$f" -o "assets/$f"
+          done
+
+      - name: Commit
+        run: |
+          git config user.name "sync"
+          git config user.email "sync@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync game files from the deployed build"
+            git push
+          fi
