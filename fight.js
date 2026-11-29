@@ -190,13 +190,15 @@ function spadeMarkup() {
 
 /* ---------- fight screen ---------- */
 
-function startFight() {
+function startFight(theme) {
   fight.turn = "p1";
   fight.tp = { p1: 5, p2: 5 };
   fight.hp = { p1: MAX_HP, p2: MAX_HP };
   fight.kround = null;
   state.ko = false;
-  state.fightTheme = typeof resolveTheme === "function" ? resolveTheme() : "alt";
+  state.spectate = null;
+  screens.challenge.classList.remove("spectating");
+  state.fightTheme = theme || (typeof resolveTheme === "function" ? resolveTheme() : "alt");
   go("fight");
 }
 
@@ -249,6 +251,19 @@ function renderFight() {
 
   const list = document.getElementById("attack-list");
   list.innerHTML = "";
+
+  if (NET.online && attacker !== NET.mine()) {
+    document.getElementById("fight-turn").textContent =
+      characterOf(attacker).name + " is choosing";
+    document.getElementById("attack-for").textContent =
+      "waiting for " + characterOf(attacker).name;
+
+    const note = document.createElement("p");
+    note.className = "waiting-note";
+    note.textContent = "* " + characterOf(attacker).name + " is picking an attack on their screen…";
+    list.appendChild(note);
+    return;
+  }
 
   if (kr && kr.active) {
     document.getElementById("fight-turn").textContent =
@@ -305,6 +320,11 @@ function renderFight() {
     desc.className = "adesc";
     desc.textContent = def.desc;
 
+    if (NET.online && def.id === "kround") {
+      button.classList.add("off");
+      desc.textContent = "k round is offline-only for now";
+    }
+
     button.appendChild(name);
     button.appendChild(cost);
     button.appendChild(desc);
@@ -319,6 +339,15 @@ function startAttack(def) {
   if (state.ko) return;
   const attacker = fight.turn;
 
+  if (NET.online && attacker !== NET.mine()) return;
+
+  if (NET.online && def.id === "kround") {
+    const line = document.getElementById("attack-for");
+    line.textContent = "* k round stays offline for now.";
+    setTimeout(renderFight, 1600);
+    return;
+  }
+
   if (fight.tp[attacker] < def.cost) {
     const line = document.getElementById("attack-for");
     line.textContent = "* not enough tension for " + def.name + ".";
@@ -327,7 +356,57 @@ function startAttack(def) {
   }
 
   fight.tp[attacker] -= def.cost;
+
+  if (NET.online) {
+    NET.send("attack", { defId: def.id, attacker: attacker });
+    openSpectate(def, attacker, otherOf(attacker));
+    return;
+  }
+
   openChallenge(def, attacker, otherOf(attacker));
+}
+
+function openSpectate(def, attacker, target) {
+  const stage = document.getElementById("ch-stage");
+  stage.className = "ch-stage ch-spectate";
+  stage.innerHTML = "";
+
+  document.getElementById("ch-who").textContent = "you: " + def.name;
+  document.getElementById("ch-timer").textContent = def.duration.toFixed(1);
+  document.getElementById("ch-tp").textContent = fight.tp[attacker] + "/" + MAX_TP + " tp";
+  document.getElementById("ch-note").textContent =
+    "* " + characterOf(target).name + " has to play it.";
+  document.getElementById("ch-result").hidden = true;
+  document.getElementById("ch-result-line").textContent = "";
+  document.getElementById("ch-continue").hidden = true;
+
+  const label = document.createElement("p");
+  label.className = "spectate-note";
+  label.textContent = characterOf(target).name + " dodges " + def.name;
+  stage.appendChild(label);
+
+  screens.challenge.classList.add("spectating");
+
+  const started = performance.now();
+  const timer = setInterval(function () {
+    if (!state.spectate) {
+      clearInterval(timer);
+      return;
+    }
+    const left = Math.max(0, def.duration - (performance.now() - started) / 1000);
+    document.getElementById("ch-timer").textContent = left.toFixed(1);
+    if (left <= 0) clearInterval(timer);
+  }, 100);
+
+  state.spectate = { def: def, attacker: attacker, target: target, timer: timer };
+  go("challenge");
+}
+
+function clearSpectate() {
+  if (state.spectate) clearInterval(state.spectate.timer);
+  state.spectate = null;
+  document.getElementById("ch-continue").hidden = false;
+  screens.challenge.classList.remove("spectating");
 }
 
 /* ---------- challenge shell ---------- */
@@ -560,6 +639,14 @@ function endChallenge(result) {
   document.getElementById("ch-note").textContent = "";
   document.getElementById("ch-tp").textContent =
     fight.tp[attacker] + "/" + MAX_TP + " tp";
+
+  if (NET.online && !state.spectate) {
+    NET.send("result", {
+      line: line,
+      hp: fight.hp,
+      tp: fight.tp,
+    });
+  }
 }
 
 function closeChallenge() {
@@ -575,9 +662,63 @@ function closeChallenge() {
   }
   fight.turn = otherOf(challenge.attacker);
   go("fight");
+
+  if (NET.online) {
+    NET.send("next", { turn: fight.turn, hp: fight.hp, tp: fight.tp });
+  }
 }
 
 document.getElementById("ch-continue").addEventListener("click", closeChallenge);
+
+/* ---------- online challenges ---------- */
+
+function findAttack(ownerSlot, id) {
+  const character = characterOf(ownerSlot);
+  const list = FIGHT_ATTACKS[character.id] || [];
+  return list.filter(function (def) {
+    return def.id === id;
+  })[0];
+}
+
+NET.on("attack", function (message) {
+  if (!message.defId) return;
+  const def = findAttack(message.attacker, message.defId);
+  if (!def) return;
+  clearSpectate();
+  openChallenge(def, message.attacker, otherOf(message.attacker));
+});
+
+NET.on("result", function (message) {
+  if (!state.spectate) return;
+  if (message.hp) fight.hp = message.hp;
+  if (message.tp) fight.tp = message.tp;
+
+  document.getElementById("ch-result-line").textContent = message.line || "";
+  document.getElementById("ch-result").hidden = false;
+  document.getElementById("ch-note").textContent =
+    "* waiting for " + characterOf(state.spectate.target).name + "…";
+});
+
+NET.on("next", function (message) {
+  if (message.hp) fight.hp = message.hp;
+  if (message.tp) fight.tp = message.tp;
+  if (message.turn) fight.turn = message.turn;
+  clearSpectate();
+  go("fight");
+});
+
+NET.on("ko", function (message) {
+  clearSpectate();
+  if (state.mini) {
+    state.mini.over = true;
+    cancelAnimationFrame(state.mini.raf);
+    if (state.mini.ctrl && state.mini.ctrl.destroy) state.mini.ctrl.destroy();
+    state.mini = null;
+  }
+  state.ko = true;
+  renderWin(message.winner || "p1");
+  go("win");
+});
 
 /* ---------- knockout ---------- */
 
@@ -601,6 +742,8 @@ function knockOut() {
   audio.winSound();
   renderWin(winner);
   go("win");
+
+  if (NET.online) NET.send("ko", { winner: winner });
   audio.setSilent(false);
   audio.win(characterOf(winner).id);
 }

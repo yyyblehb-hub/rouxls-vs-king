@@ -29,6 +29,7 @@
     <div class="boxes">
       <div class="box dialogue">
         <p class="caption">who is in your lobby</p>
+        <p class="room-code" id="room-code"></p>
         <ul class="lobby">
           <li class="joined"><span class="dot"></span>p1 &mdash; joined</li>
           <li id="p2-slot" class="empty"><span class="dot"></span><span id="p2-text">p2 &mdash; not in lobby</span></li>
@@ -44,7 +45,10 @@
   <section id="screen-join" class="screen" aria-label="join lobby">
     <div class="stage"><img src="assets/scene.jpg" alt=""></div>
     <div class="boxes">
-      <div class="box dialogue"><p class="line" id="join-line"></p></div>
+      <div class="box dialogue">
+        <p class="line" id="join-line"></p>
+        <input id="room-code-input" class="room-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="room code">
+      </div>
       <div class="box options">
         <button class="opt sel" type="button" data-action="back">back</button>
       </div>
@@ -166,6 +170,7 @@
 
   <div class="swirl" id="swirl" aria-hidden="true"><b></b><i></i><i></i></div>
 
+  <script src="net.js"></script>
   <script src="app.js"></script>
   <script src="souls.js"></script>
   <script src="fight.js"></script>

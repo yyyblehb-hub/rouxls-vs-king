@@ -24,6 +24,9 @@ const state = {
   themeVote: { p1: null, p2: null },
   fightTheme: null,
   ko: false,
+  room: null,
+  spectate: null,
+  advancing: false,
 };
 
 /* diamond corners on every box */
@@ -59,13 +62,17 @@ function enter(name) {
   }
   if (name === "join") {
     selectOption("join", 0);
-    typeLine(document.getElementById("join-line"), "* awhuaha~... no lobbies out there.");
+    typeLine(document.getElementById("join-line"), "* awhuaha~... got a code?");
+    const input = document.getElementById("room-code-input");
+    if (input) setTimeout(function () { input.focus(); }, 60);
   }
   if (name === "select") {
     state.picks = { p1: null, p2: null };
-    state.choosing = "p1";
+    state.choosing = NET.online ? NET.mine() : "p1";
     state.themeVote = { p1: null, p2: null };
+    state.advancing = false;
     renderSelect();
+    updateSelectText();
   }
   if (name === "ready") {
     renderReady();
@@ -127,9 +134,86 @@ function moveSelection(direction) {
 function renderLobby() {
   const slot = document.getElementById("p2-slot");
   const label = document.getElementById("p2-text");
+  const code = document.getElementById("room-code");
+
   slot.classList.toggle("joined", state.p2InLobby);
   slot.classList.toggle("empty", !state.p2InLobby);
-  label.textContent = state.p2InLobby ? "p2 — joined" : "p2 — not in lobby";
+  label.textContent = state.p2InLobby ? "p2 — joined" : "p2 — waiting for the code";
+
+  if (code) {
+    if (state.room) code.textContent = state.room;
+    else code.textContent = NET.online ? "connecting…" : "…";
+  }
+}
+
+async function createRoom() {
+  go("create");
+  state.room = null;
+  renderLobby();
+  try {
+    const code = await NET.createRoom();
+    state.room = code;
+    renderLobby();
+    await NET.connect(code);
+    renderLobby();
+    if (NET.peerHere) startSelect();
+  } catch (error) {
+    state.room = null;
+    renderLobby();
+    const label = document.getElementById("p2-text");
+    if (label) label.textContent = "* " + (error.message || "could not make a room");
+  }
+}
+
+async function joinRoom(raw) {
+  const code = String(raw || "").trim().toUpperCase();
+  const line = document.getElementById("join-line");
+  if (code.length < 4) {
+    line.textContent = "* that code is too short.";
+    return;
+  }
+  line.textContent = "* knocking on " + code + "…";
+  try {
+    await NET.connect(code);
+    state.room = code;
+    startSelect();
+  } catch (error) {
+    line.textContent = "* " + (error.message || "no room with that code");
+  }
+}
+
+function startSelect() {
+  if (state.screen === "select" || state.screen === "ready") return;
+  state.p2InLobby = true;
+  go("select");
+}
+
+function updateSelectText() {
+  const line = document.getElementById("turn-text");
+  if (!line) return;
+  if (!NET.online) {
+    line.textContent = state.choosing + " pick";
+    return;
+  }
+  const mine = state.picks[NET.mine()];
+  const theirs = state.picks[NET.other()];
+  if (mine && theirs) line.textContent = "both picked";
+  else if (mine) line.textContent = "waiting for " + NET.other();
+  else line.textContent = "pick your character";
+}
+
+function bothPicked() {
+  return !!(state.picks.p1 && state.picks.p2);
+}
+
+function advanceToReady() {
+  if (!bothPicked() || state.advancing) return;
+  state.advancing = true;
+  updateSelectText();
+  setTimeout(function () {
+    state.advancing = false;
+    if (state.screen === "select") go("ready");
+  }, 600);
 }
 
 function toggleP2() {
@@ -205,6 +289,19 @@ function updateCards(firstId, secondId) {
 }
 
 function pick(id) {
+  if (NET.online) {
+    const me = NET.mine();
+    if (state.picks[NET.other()] === id) return;
+    if (state.picks[me] === id) return;
+    state.picks[me] = id;
+    NET.send("pick", { character: id });
+    state.choosing = me;
+    renderSelect();
+    updateSelectText();
+    advanceToReady();
+    return;
+  }
+
   const other = state.choosing === "p1" ? "p2" : "p1";
   if (state.picks[other] === id) return;
 
@@ -227,6 +324,14 @@ function pick(id) {
 
 function renderReady() {
   updateCards("r1-card", "r2-card");
+
+  if (NET.online) {
+    const button = screens.ready.querySelector('[data-action="fight"]');
+    const mine = NET.mine();
+    if (button) button.classList.toggle("off", mine !== "p1");
+    const line = document.getElementById("vote-now");
+    if (line && mine !== "p1") line.textContent = "theme: p1 starts the fight";
+  }
 }
 
 /* ---------- theme vote ---------- */
@@ -277,9 +382,56 @@ document.querySelectorAll("#theme-vote .vopt").forEach(function (button) {
   button.addEventListener("click", function () {
     const row = button.closest(".vote-row");
     if (!row) return;
+    if (NET.online && row.dataset.player !== NET.mine()) return;
     state.themeVote[row.dataset.player] = button.dataset.theme;
+    if (NET.online) NET.send("vote", { theme: button.dataset.theme });
     renderThemeVote();
   });
+});
+
+/* ---------- online wiring ---------- */
+
+NET.on("peer", function (message) {
+  state.p2InLobby = !!message.joined;
+  if (state.screen === "create") renderLobby();
+  if (message.joined && (state.screen === "create" || state.screen === "menu")) startSelect();
+
+  if (!message.joined && (state.screen === "select" || state.screen === "ready" || state.screen === "fight")) {
+    const line = document.getElementById("turn-text");
+    if (line) line.textContent = "the other player left";
+  }
+});
+
+NET.on("pick", function (message) {
+  if (!message.character) return;
+  state.picks[NET.other()] = message.character;
+  if (state.screen === "select") {
+    renderSelect();
+    updateSelectText();
+    advanceToReady();
+  }
+  if (state.screen === "ready") {
+    renderReady();
+    renderThemeVote();
+  }
+});
+
+NET.on("vote", function (message) {
+  if (!message.theme) return;
+  state.themeVote[NET.other()] = message.theme;
+  if (state.screen === "ready") renderThemeVote();
+});
+
+NET.on("fight", function (message) {
+  if (!message.theme) return;
+  if (message.picks) state.picks = message.picks;
+  startFight(message.theme);
+});
+
+NET.on("offline", function () {
+  if (state.screen === "fight" || state.screen === "challenge") return;
+  const line = document.getElementById("turn-text");
+  if (line) line.textContent = "connection lost";
 });
 
 /* ---------- fullscreen boot ---------- */
@@ -314,20 +466,62 @@ document.addEventListener("click", function (event) {
 });
 
 function act(action) {
-  if (action === "create") go("create");
+  if (action === "create") {
+    createRoom();
+    return;
+  }
   if (action === "join") go("join");
-  if (action === "back") go("menu");
+  if (action === "back") {
+    if (NET.online) {
+      NET.close();
+      state.room = null;
+    }
+    go("menu");
+  }
   if (action === "start") go("select");
-  if (action === "fight") startFight();
+  if (action === "fight") {
+    if (NET.online) {
+      if (NET.mine() !== "p1") {
+        const line = document.getElementById("vote-now");
+        if (line) line.textContent = "theme: waiting for p1 to start";
+        return;
+      }
+      const theme = resolveTheme();
+      NET.send("fight", { theme: theme, picks: state.picks });
+      startFight(theme);
+      return;
+    }
+    startFight();
+  }
   if (action === "menu") {
+    if (NET.online) NET.close();
     state.p2InLobby = false;
     state.picks = { p1: null, p2: null };
     state.themeVote = { p1: null, p2: null };
     state.fightTheme = null;
     state.ko = false;
+    state.room = null;
+    state.spectate = null;
     go("menu");
   }
 }
+
+/* ---------- room code typing ---------- */
+
+(function wireRoomInput() {
+  const input = document.getElementById("room-code-input");
+  if (!input) return;
+  input.addEventListener("input", function () {
+    input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    if (input.value.length === 4) joinRoom(input.value);
+  });
+  input.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    joinRoom(input.value);
+  });
+})();
 
 window.addEventListener("keydown", function (event) {
   if (state.screen === "boot") return;
