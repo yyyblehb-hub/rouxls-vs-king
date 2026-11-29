@@ -4,9 +4,14 @@ const CHARACTERS = [
   {
     id: "kround",
     name: "k round",
-    src: "assets/kround-idle.png",
-    sprite: true,
+    src: "assets/kround.jpg",
     theme: "kround",
+  },
+  {
+    id: "lancer",
+    name: "lancer",
+    src: "assets/lancer.jpg",
+    theme: "rouxls",
   },
 ];
 

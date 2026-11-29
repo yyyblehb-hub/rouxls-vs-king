@@ -112,6 +112,89 @@ const FIGHT_ATTACKS = {
       },
     },
   ],
+  lancer: [
+    {
+      id: "badguy",
+      name: "i'm the bad guy",
+      cost: 1,
+      desc: "6s · a taunt that earns 2 tp a second",
+      duration: 6,
+      rate: 2,
+      make: makeDukes,
+    },
+    {
+      id: "spades",
+      name: "spade toss",
+      cost: 5,
+      desc: "12s · spades rain down · 2 hp each",
+      duration: 12,
+      kind: "chain",
+      make: function (stage, api) {
+        return makeChainmail(stage, api, {
+          auto: false,
+          drag: false,
+          spades: true,
+          spikeDamage: 2,
+        });
+      },
+    },
+    {
+      id: "bike",
+      name: "bike rush",
+      cost: 10,
+      desc: "15s · the bike steers the box into you · 3 hp",
+      duration: 15,
+      kind: "chain",
+      make: function (stage, api) {
+        return makeChainmail(stage, api, {
+          auto: true,
+          drag: false,
+          spikeDamage: 3,
+        });
+      },
+    },
+    {
+      id: "spotlight",
+      name: "bad guy spotlight",
+      cost: 15,
+      desc: "10s · everything he points at chases you",
+      duration: 10,
+      kind: "laser",
+      make: makeLaser,
+    },
+    {
+      id: "blueshell",
+      name: "blue shell",
+      cost: 20,
+      desc: "18s · shells bounce off every wall · 4 hp",
+      duration: 18,
+      kind: "chain",
+      make: function (stage, api) {
+        return makeChainmail(stage, api, {
+          auto: false,
+          drag: true,
+          spades: true,
+          spikeDamage: 4,
+        });
+      },
+    },
+    {
+      id: "darkride",
+      name: "dark world ride",
+      cost: 25,
+      desc: "20s · the bike and the shells at once · 5 hp",
+      duration: 20,
+      kind: "chain",
+      make: function (stage, api) {
+        return makeChainmail(stage, api, {
+          auto: true,
+          drag: true,
+          spades: true,
+          spikeDamage: 5,
+        });
+      },
+    },
+  ],
   kround: [
     {
       id: "kr-stomp",
@@ -1039,9 +1122,10 @@ function makeChainmail(stage, api, options) {
   document.getElementById("ch-note").textContent = opts.auto
     ? targetName + ": drag the heart (or wasd) — the box moves itself"
     : targetName +
-      ": drag the heart (or wasd) · " +
-      characterOf(api.attacker).name +
-      ": drag the box";
+      ": drag the heart (or wasd)" +
+      (canDrag
+        ? " · " + characterOf(api.attacker).name + ": drag the box"
+        : "");
 
   const world = document.createElement("div");
   world.className = "cm-world";
