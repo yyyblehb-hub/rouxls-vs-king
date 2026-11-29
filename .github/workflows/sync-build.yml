@@ -25,6 +25,7 @@ jobs:
           mkdir -p assets/fonts assets/themes
           for f in scene.jpg rouxls.jpg king.jpg kround.jpg lancer.jpg favicon.png box.svg \
                    chain-king.png chain-seg.png chain.png spade.png \
+                   crate.png duck.png barrel.png laser-pointer.png soul.png \
                    kround-idle.png kround-bow.png kround-jump.png kround-stomp.png sparkle.png \
                    prop-duck.png prop-chair.png prop-cloud.png vanish.mp3 \
                    fonts/determination-mono.ttf themes/lancer.mp3; do
