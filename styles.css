@@ -1229,6 +1229,13 @@ body {
   object-fit: contain;
 }
 
+.test-group {
+  margin: 10px 0 2px;
+  color: var(--accent);
+  font-size: clamp(11px, 1.5vmin, 14px);
+  text-align: left;
+}
+
 /* ---------- mid-fight chat ---------- */
 
 #screen-fight {
@@ -1431,6 +1438,7 @@ body {
 
 .vote-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }

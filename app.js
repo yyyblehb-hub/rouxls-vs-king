@@ -184,6 +184,10 @@ async function joinRoom(raw) {
     line.textContent = "* that code is too short.";
     return;
   }
+  if (code === TEST_ROOM) {
+    openTestRoom();
+    return;
+  }
   line.textContent = "* knocking on " + code + "…";
   try {
     await NET.connect(code);
@@ -192,6 +196,22 @@ async function joinRoom(raw) {
   } catch (error) {
     line.textContent = "* " + (error.message || "no room with that code");
   }
+}
+
+const TEST_ROOM = "AAA4";
+
+function openTestRoom() {
+  NET.ping();
+
+  state.testRoom = true;
+  state.ko = false;
+  state.picks = { p1: "rouxls", p2: "king" };
+  state.themeVote = { p1: null, p2: null };
+  state.fightTheme = "alt";
+  fight.hp = { p1: MAX_HP, p2: MAX_HP };
+  fight.tp = { p1: MAX_TP, p2: MAX_TP };
+  fight.kround = null;
+  go("fight");
 }
 
 function startSelect() {

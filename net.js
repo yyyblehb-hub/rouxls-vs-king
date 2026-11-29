@@ -135,6 +135,17 @@ var NET = (function () {
     net.peerHere = false;
   }
 
+  function ping() {
+    return fetch(HTTP + "/health", { cache: "no-store" })
+      .then(function (response) {
+        return response.ok;
+      })
+      .catch(function () {
+        return false;
+      });
+  }
+
+  net.ping = ping;
   net.createRoom = createRoom;
   net.connect = connect;
   net.send = send;

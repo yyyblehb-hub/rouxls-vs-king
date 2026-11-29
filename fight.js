@@ -295,7 +295,100 @@ function spadeMarkup() {
 
 /* ---------- fight screen ---------- */
 
+/* ---------- test room ---------- */
+
+function renderTestRoom() {
+  paintFighter("fa", "p1");
+  paintFighter("fb", "p2");
+
+  document.getElementById("fa").classList.remove("acting");
+  document.getElementById("fb").classList.add("acting");
+  document.getElementById("fight-turn").textContent = "test room";
+  document.getElementById("attack-for").textContent =
+    "tap any attack — you take it";
+
+  const list = document.getElementById("attack-list");
+  list.innerHTML = "";
+
+  const note = document.createElement("p");
+  note.className = "waiting-note";
+  note.textContent =
+    "* every attack, no turn order. " + characterOf("p2").name + ": " + fight.hp.p2 + " hp";
+  list.appendChild(note);
+
+  if (fight.kround && fight.kround.active) {
+    const bow = document.createElement("button");
+    bow.type = "button";
+    bow.className = "opt attack sel";
+    bow.dataset.attack = "bow";
+
+    const bowName = document.createElement("span");
+    bowName.className = "aname";
+    bowName.textContent = "act · bow";
+
+    const bowCost = document.createElement("span");
+    bowCost.className = "acost";
+    bowCost.textContent = "+20% mercy";
+
+    const bowDesc = document.createElement("span");
+    bowDesc.className = "adesc";
+    bowDesc.textContent = "next link in the k round chain";
+
+    bow.appendChild(bowName);
+    bow.appendChild(bowCost);
+    bow.appendChild(bowDesc);
+    bow.addEventListener("click", bowToKround);
+    list.appendChild(bow);
+  }
+
+  CHARACTERS.forEach(function (character) {
+    const defs = FIGHT_ATTACKS[character.id] || [];
+    if (!defs.length) return;
+
+    const group = document.createElement("p");
+    group.className = "test-group";
+    group.textContent = character.name;
+    list.appendChild(group);
+
+    defs.forEach(function (def) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "opt attack";
+      button.dataset.attack = def.id;
+
+      const name = document.createElement("span");
+      name.className = "aname";
+      name.textContent = def.name;
+
+      const cost = document.createElement("span");
+      cost.className = "acost";
+      cost.textContent = def.kind === "kround" ? "more" : def.cost + " tp";
+
+      const desc = document.createElement("span");
+      desc.className = "adesc";
+      desc.textContent = def.desc || "";
+
+      button.appendChild(name);
+      button.appendChild(cost);
+      button.appendChild(desc);
+      button.addEventListener("click", function () {
+        startTestAttack(character.id, def);
+      });
+      list.appendChild(button);
+    });
+  });
+}
+
+function startTestAttack(characterId, def) {
+  state.picks.p1 = characterId;
+  state.picks.p2 = "king";
+  fight.hp.p2 = MAX_HP;
+  fight.tp.p1 = MAX_TP;
+  openChallenge(def, "p1", "p2");
+}
+
 function startFight(theme) {
+  state.testRoom = false;
   fight.turn = "p1";
   fight.tp = { p1: 5, p2: 5 };
   fight.hp = { p1: MAX_HP, p2: MAX_HP };
@@ -342,6 +435,11 @@ function renderFight() {
   if (state.ko) return;
 
   updateChatButton();
+
+  if (state.testRoom) {
+    renderTestRoom();
+    return;
+  }
 
   const kr = fight.kround;
 
