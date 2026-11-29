@@ -180,14 +180,14 @@ body {
 
 #screen-menu .stage {
   flex: 0 0 auto;
-  width: 100%;
+  width: min(100%, calc(58vh * 2119 / 1262));
   height: auto;
-  aspect-ratio: 2121 / 1264;
-  max-height: 52vh;
+  aspect-ratio: 2119 / 1262;
+  margin: 0 auto;
 }
 
 #screen-menu .stage img {
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
 }
 
