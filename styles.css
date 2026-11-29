@@ -383,7 +383,7 @@ body {
   }
 
   .dialogue {
-    flex: 1.8 1 0;
+    flex: 1.6 1 0;
   }
 
   .options {
@@ -397,7 +397,7 @@ body {
   }
 
   .opt {
-    font-size: clamp(13px, 3.5vw, 26px);
+    font-size: clamp(13px, 3.4vw, 26px);
   }
 
   .caption {
