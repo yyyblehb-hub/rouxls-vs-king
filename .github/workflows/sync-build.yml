@@ -23,7 +23,8 @@ jobs:
             curl -fsSL "$BASE/$f" -o "$f"
           done
           mkdir -p assets/fonts assets/themes
-          for f in scene.jpg rouxls.jpg king.jpg box.svg chain-king.png chain-seg.png \
+          for f in scene.jpg rouxls.jpg king.jpg kround.jpg lancer.jpg favicon.png box.svg \
+                   chain-king.png chain-seg.png \
                    kround-idle.png kround-bow.png kround-jump.png kround-stomp.png sparkle.png \
                    prop-duck.png prop-chair.png prop-cloud.png vanish.mp3 \
                    fonts/determination-mono.ttf themes/menu.mp3 themes/rouxls.mp3 themes/king.mp3 themes/kround.mp3; do
