@@ -1,3 +1,4 @@
+# Static site: the repo root is the publish directory.
 services:
   - type: web
     name: rouxls-vs-king
