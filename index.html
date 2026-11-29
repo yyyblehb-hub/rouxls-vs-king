@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>party game</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <button id="screen-boot" class="screen boot is-on" type="button" aria-label="click to start">
+    <span class="boot-hint">click</span>
+  </button>
+
+  <section id="screen-menu" class="screen" aria-label="main menu">
+    <div class="stage"><img src="assets/scene.jpg" alt=""></div>
+    <div class="boxes">
+      <div class="box dialogue"><p class="line" id="menu-line"></p></div>
+      <div class="box options">
+        <button class="opt sel" type="button" data-action="create">create lobby</button>
+        <button class="opt" type="button" data-action="join">join lobby</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-create" class="screen" aria-label="create lobby">
+    <div class="stage"><img src="assets/scene.jpg" alt=""></div>
+    <div class="boxes">
+      <div class="box dialogue">
+        <p class="caption">who is in your lobby</p>
+        <ul class="lobby">
+          <li class="joined"><span class="dot"></span>p1 &mdash; joined</li>
+          <li id="p2-slot" class="empty"><span class="dot"></span><span id="p2-text">p2 &mdash; not in lobby</span></li>
+        </ul>
+      </div>
+      <div class="box options">
+        <button class="opt sel" type="button" data-action="start">start</button>
+        <button class="opt" type="button" data-action="back">back</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-join" class="screen" aria-label="join lobby">
+    <div class="stage"><img src="assets/scene.jpg" alt=""></div>
+    <div class="boxes">
+      <div class="box dialogue"><p class="line" id="join-line"></p></div>
+      <div class="box options">
+        <button class="opt sel" type="button" data-action="back">back</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-select" class="screen board" aria-label="character select">
+    <h1 class="title">choose your character</h1>
+    <div class="players">
+      <div class="pcard" id="p1-card">
+        <span class="tag">p1</span>
+        <div class="picon"></div>
+        <span class="pname">&mdash;</span>
+      </div>
+      <div class="pcard" id="p2-card">
+        <span class="tag">p2</span>
+        <div class="picon"></div>
+        <span class="pname">&mdash;</span>
+      </div>
+    </div>
+    <div class="roster" id="roster"></div>
+    <p class="turn" id="turn-text">p1 pick</p>
+  </section>
+
+  <section id="screen-ready" class="screen board" aria-label="match ready">
+    <h1 class="title">match ready</h1>
+    <div class="players">
+      <div class="pcard" id="r1-card">
+        <span class="tag">p1</span>
+        <div class="picon"></div>
+        <span class="pname">&mdash;</span>
+      </div>
+      <div class="pcard" id="r2-card">
+        <span class="tag">p2</span>
+        <div class="picon"></div>
+        <span class="pname">&mdash;</span>
+      </div>
+    </div>
+    <p class="turn">p1 attacks first.</p>
+
+    <div class="theme-vote" id="theme-vote">
+      <p class="caption">theme &middot; both vote</p>
+      <div class="vote-row" data-player="p1">
+        <span class="vtag">p1</span>
+        <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img src="assets/rouxls.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img src="assets/king.jpg" alt=""></button>
+        <button class="vopt both" type="button" data-theme="both">both</button>
+      </div>
+      <div class="vote-row" data-player="p2">
+        <span class="vtag">p2</span>
+        <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img src="assets/rouxls.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img src="assets/king.jpg" alt=""></button>
+        <button class="vopt both" type="button" data-theme="both">both</button>
+      </div>
+      <p class="vote-now" id="vote-now">theme: no votes — both themes</p>
+    </div>
+
+    <div class="box options wide">
+      <button class="opt sel" type="button" data-action="fight">begin fight</button>
+      <button class="opt" type="button" data-action="menu">back to menu</button>
+    </div>
+  </section>
+
+  <section id="screen-fight" class="screen fight" aria-label="fight">
+    <div class="arena">
+      <div class="fighter" id="fa">
+        <span class="ftag">p1</span>
+        <div class="fsprite"></div>
+        <span class="fname">&mdash;</span>
+        <div class="meter hp"><i></i></div>
+        <span class="mnum hpnum">20/20 hp</span>
+        <div class="meter tp"><i></i></div>
+        <span class="mnum tpnum">5/100 tp</span>
+      </div>
+      <div class="fmid">
+        <span class="fvs">vs</span>
+        <span class="turn" id="fight-turn"></span>
+      </div>
+      <div class="fighter" id="fb">
+        <span class="ftag">p2</span>
+        <div class="fsprite"></div>
+        <span class="fname">&mdash;</span>
+        <div class="meter hp"><i></i></div>
+        <span class="mnum hpnum">20/20 hp</span>
+        <div class="meter tp"><i></i></div>
+        <span class="mnum tpnum">5/100 tp</span>
+      </div>
+    </div>
+    <div class="box options attackbox">
+      <p class="caption" id="attack-for"></p>
+      <div id="attack-list"></div>
+    </div>
+  </section>
+
+  <section id="screen-challenge" class="screen challenge" aria-label="attack">
+    <div class="ch-head">
+      <span class="ch-who" id="ch-who"></span>
+      <div class="ch-timer" id="ch-timer">0.0</div>
+      <span class="ch-tp" id="ch-tp"></span>
+    </div>
+    <p class="ch-note" id="ch-note"></p>
+    <div class="ch-stage" id="ch-stage"></div>
+    <div class="ch-result" id="ch-result" hidden>
+      <p class="line" id="ch-result-line"></p>
+      <button class="opt sel" type="button" id="ch-continue">continue</button>
+    </div>
+  </section>
+
+  <section id="screen-win" class="screen win" aria-label="winner">
+    <div class="winner" id="win-card">
+      <div class="wicon"><img id="win-icon" alt=""></div>
+      <span class="wname" id="win-name"></span>
+      <span class="wtag">wins</span>
+    </div>
+    <div class="box options wide" id="win-options" hidden>
+      <button class="opt sel" type="button" data-action="menu">back to menu</button>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+  <script src="souls.js"></script>
+  <script src="fight.js"></script>
+</body>
+</html>
