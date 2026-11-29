@@ -350,15 +350,13 @@ function makeDuck(stage, api) {
 
   const duck = document.createElement("img");
   duck.className = "sb-duck";
-  duck.src = "assets/prop-duck.png";
+  duck.src = "assets/duck.png";
   duck.alt = "";
   duck.draggable = false;
   soul.box.appendChild(duck);
 
-  document.getElementById("ch-note").textContent =
-    "* a duck. it does nothing. do not touch the duck.";
-
-  const PASS = 8;
+  const TRAVEL = 7;
+  const fromLeft = Math.random() < 0.5;
   let t = 0;
   let hit = false;
   let lost = 0;
@@ -367,17 +365,18 @@ function makeDuck(stage, api) {
     const width = clamp(soul.w * 0.16, 44, 96);
     duck.style.width = width + "px";
 
-    const cycle = PASS * 2;
-    const p = (t % cycle) / cycle;
-    const tri = p < 0.5 ? p * 2 : 2 - p * 2;
-    const x = -width * 0.4 + tri * (soul.w + width * 0.8);
-    const y = soul.h / 2 - width * 0.36 + Math.sin(t * 1.1) * 2;
+    const start = fromLeft ? -width : soul.w;
+    const target = soul.w / 2 - width / 2;
+    const p = Math.min(1, t / TRAVEL);
+    const eased = p * p * (3 - 2 * p);
+    const x = start + (target - start) * eased;
+    const y = soul.h / 2 - width * 0.5;
 
     duck.style.transform = "translate(" + x + "px," + y + "px)";
     duck.dataset.x = x;
     duck.dataset.y = y;
     duck.dataset.w = width;
-    duck.dataset.h = width * 0.73;
+    duck.dataset.h = width * 0.95;
   }
 
   function touching() {
@@ -403,9 +402,7 @@ function makeDuck(stage, api) {
       soul.flash = 0.7;
       soul.draw();
       fight.tp[api.attacker] = Math.min(MAX_TP, fight.tp[api.attacker] + lost * 2);
-      duck.classList.add("bad");
-      document.getElementById("ch-note").textContent =
-        "* the duck. " + lost + " hp gone.";
+      duck.style.display = "none";
     }
   }
 
@@ -422,21 +419,25 @@ function makeDuck(stage, api) {
    ============================================================ */
 
 const LASER_PROPS = [
-  { src: "assets/prop-duck.png", ratio: 0.8 },
-  { src: "assets/prop-chair.png", ratio: 0.9 },
-  { src: "assets/prop-cloud.png", ratio: 0.72 },
+  { src: "assets/crate.png", ratio: 0.86 },
+  { src: "assets/duck.png", ratio: 0.8 },
+  { src: "assets/barrel.png", ratio: 0.72 },
 ];
 
 function makeLaser(stage, api) {
   stage.classList.add("ch-soul");
   const soul = createSoulBox(stage, api);
 
-  document.getElementById("ch-note").textContent =
-    "* stay off the light. the junk follows the light.";
-
   const dot = document.createElement("i");
   dot.className = "sb-dot";
   soul.box.appendChild(dot);
+
+  const pointer = document.createElement("img");
+  pointer.className = "sb-pointer";
+  pointer.src = "assets/laser-pointer.png";
+  pointer.alt = "";
+  pointer.draggable = false;
+  soul.box.appendChild(pointer);
 
   const picks = LASER_PROPS.slice()
     .sort(function () {
@@ -480,6 +481,8 @@ function makeLaser(stage, api) {
     retarget = 0.7 + Math.random() * 0.9;
   }
 
+  let pointerW = 90;
+
   function fit() {
     soul.measure();
     const size = clamp(soul.w * 0.2, 48, 118);
@@ -487,6 +490,8 @@ function makeLaser(stage, api) {
       prop.size = size * prop.ratio;
       prop.image.style.width = prop.size + "px";
     });
+    pointerW = clamp(soul.w * 0.3, 56, 150);
+    pointer.style.width = pointerW + "px";
     if (!dx) {
       dx = soul.w / 2;
       dy = soul.h / 2;
@@ -515,6 +520,14 @@ function makeLaser(stage, api) {
     dx = clamp(dx + Math.cos(angle) * speed * delta, 0, soul.w);
     dy = clamp(dy + Math.sin(angle) * speed * delta, 0, soul.h);
     dot.style.transform = "translate(" + (dx - 4) + "px," + (dy - 4) + "px)";
+
+    const pointerH = pointerW * 0.42;
+    const baseX = soul.w - pointerW * 0.9;
+    const baseY = clamp(dy - pointerH / 2, 0, Math.max(0, soul.h - pointerH));
+    const tilt =
+      (Math.atan2(dy - (baseY + pointerH / 2), dx - baseX) * 180) / Math.PI - 180;
+    pointer.style.transform =
+      "translate(" + baseX + "px," + baseY + "px) rotate(" + tilt + "deg)";
 
     props.forEach(function (prop) {
       const k = 1 - Math.exp(-delta * prop.follow);
@@ -607,7 +620,6 @@ function makeKroundSummon(stage, api) {
   stage.classList.add("ch-kr");
   audio.setSilent(true);
 
-  document.getElementById("ch-note").textContent = "* ...the music stops.";
 
   const pair = kroundPair(stage, false);
   pair.stack.classList.add("enter");

@@ -604,6 +604,41 @@ body {
   text-align: center;
 }
 
+.ch-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  align-items: center;
+  margin: 0 0 4px;
+}
+
+.ch-hud[hidden] {
+  display: none;
+}
+
+.hud-side {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.hud-label {
+  color: var(--dim);
+  font-size: clamp(10px, 1.4vmin, 13px);
+  white-space: nowrap;
+}
+
+.hud-side .meter {
+  width: clamp(52px, 12vmin, 130px);
+}
+
+.hud-num {
+  color: var(--ink, #f4f4f4);
+  font-size: clamp(10px, 1.4vmin, 13px);
+  white-space: nowrap;
+}
+
 .ch-note {
   margin: 0;
   min-height: 1.4em;
@@ -805,11 +840,25 @@ body {
 
 .duke-box {
   position: absolute;
-  width: clamp(86px, 17vmin, 152px);
+  width: clamp(74px, 14vmin, 124px);
   transform: translate(-50%, -50%);
   cursor: grab;
-  image-rendering: pixelated;
   touch-action: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
+
+.duke-goal {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  background: rgba(74, 222, 128, 0.3);
+  border: 2px solid rgba(74, 222, 128, 0.85);
+  box-shadow: inset 0 0 18px rgba(74, 222, 128, 0.28);
+  transition: background 0.18s ease;
+}
+
+.duke-goal.hit {
+  background: rgba(74, 222, 128, 0.72);
 }
 
 .duke-box:active {
@@ -1060,8 +1109,17 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  image-rendering: pixelated;
   pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+}
+
+.sb-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transform-origin: 0% 50%;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
 }
 
 .sb-duck.bad {

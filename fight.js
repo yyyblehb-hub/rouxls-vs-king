@@ -680,6 +680,7 @@ function openChallenge(def, attacker, target, maker) {
   document.getElementById("ch-tp").textContent =
     fight.tp[attacker] + "/" + MAX_TP + " tp";
   document.getElementById("ch-note").textContent = "";
+  paintChallengeHud();
   document.getElementById("ch-result").hidden = true;
   document.getElementById("ch-result-line").textContent = "";
   document.getElementById("ch-continue").hidden = false;
@@ -715,6 +716,37 @@ function openChallenge(def, attacker, target, maker) {
   });
 }
 
+function paintChallengeHud() {
+  const hud = document.getElementById("ch-hud");
+  if (!hud) return;
+
+  const challenge = state.mini;
+  if (!challenge || challenge.over) {
+    hud.hidden = true;
+    return;
+  }
+
+  hud.hidden = false;
+
+  const target = challenge.target;
+  const attacker = challenge.attacker;
+  const hp = Math.max(0, fight.hp[target]);
+  const hpPercent = Math.round((hp / MAX_HP) * 100);
+  document.getElementById("hud-hp-label").textContent = characterOf(target).name;
+  document.getElementById("hud-hp-num").textContent = hp + "/" + MAX_HP + " hp";
+  document.getElementById("hud-hp-fill").style.width = hpPercent + "%";
+
+  const rate = challenge.def.rate || 0;
+  const tp = Math.min(
+    MAX_TP,
+    fight.tp[attacker] + Math.floor(challenge.elapsed * rate)
+  );
+  document.getElementById("hud-tp-label").textContent = characterOf(attacker).name;
+  document.getElementById("hud-tp-num").textContent = tp + "/" + MAX_TP + " tp";
+  document.getElementById("hud-tp-fill").style.width =
+    Math.round((tp / MAX_TP) * 100) + "%";
+}
+
 function tickChallenge(timestamp) {
   const challenge = state.mini;
   if (!challenge || challenge.over) return;
@@ -743,6 +775,8 @@ function tickChallenge(timestamp) {
       document.getElementById("ch-tp").textContent = text;
     }
   }
+
+  paintChallengeHud();
 
   if (challenge.left <= 0) {
     endChallenge({ win: false });
@@ -776,15 +810,11 @@ function endChallenge(result) {
       def.cost +
       " tp refunded, all hp back.";
   } else if (def.rate) {
-    gained = result.win
-      ? Math.floor(challenge.elapsed * def.rate)
-      : def.duration * def.rate;
-    line =
-      (result.win ? "* puzzle solved. " : "* time's up. ") +
-      actor +
-      " gains " +
-      gained +
-      " tp.";
+    gained = Math.min(
+      def.duration * def.rate,
+      Math.floor(challenge.elapsed * def.rate)
+    );
+    line = actor + " gains " + gained + " tp.";
   } else if (def.kind === "chain") {
     const info =
       challenge.ctrl && challenge.ctrl.report
@@ -1042,64 +1072,117 @@ function renderWin(player) {
 
 function makeDukes(stage, api) {
   stage.classList.add("ch-dukes");
-  document.getElementById("ch-note").textContent =
-    "* drag the box anywhere. one time.";
 
-  const box = document.createElement("img");
-  box.className = "duke-box";
-  box.src = "assets/box.svg";
-  box.alt = "a box";
-  box.draggable = false;
-  stage.appendChild(box);
+  const goal = document.createElement("div");
+  goal.className = "duke-goal";
+  stage.appendChild(goal);
 
-  const rect = stage.getBoundingClientRect();
-  let x = rect.width / 2;
-  let y = rect.height / 2;
+  const crate = document.createElement("img");
+  crate.className = "duke-box";
+  crate.src = "assets/crate.png";
+  crate.alt = "";
+  crate.draggable = false;
+  stage.appendChild(crate);
+
+  let x = 0;
+  let y = 0;
+  let goalX = 0;
+  let goalY = 0;
+  let goalR = 40;
   let dragId = null;
-  let moved = false;
   let offsetX = 0;
   let offsetY = 0;
+  let rounds = 0;
 
-  function place() {
-    box.style.left = x + "px";
-    box.style.top = y + "px";
+  function stageRect() {
+    return stage.getBoundingClientRect();
+  }
+
+  function placeCrate() {
+    crate.style.left = x + "px";
+    crate.style.top = y + "px";
+  }
+
+  function placeGoal() {
+    goal.style.left = goalX + "px";
+    goal.style.top = goalY + "px";
+    goal.style.width = goalR * 2 + "px";
+    goal.style.height = goalR * 1.5 + "px";
+  }
+
+  function newRound() {
+    const rect = stageRect();
+    const w = rect.width;
+    const h = rect.height;
+    goalR = clamp(Math.min(w, h) * 0.14, 26, 56);
+
+    goalX = goalR + Math.random() * Math.max(1, w - goalR * 2);
+    goalY = goalR + Math.random() * Math.max(1, h - goalR * 2.4);
+
+    let nx = w / 2;
+    let ny = h / 2;
+    let tries = 0;
+    do {
+      nx = clamp(90 + Math.random() * Math.max(1, w - 180), 44, Math.max(44, w - 44));
+      ny = clamp(44 + Math.random() * Math.max(1, h - 88), 40, Math.max(40, h - 40));
+      tries++;
+    } while (Math.hypot(nx - goalX, ny - goalY) < goalR * 3 && tries < 40);
+
+    x = nx;
+    y = ny;
+    goal.classList.remove("hit");
+    placeCrate();
+    placeGoal();
+  }
+
+  function onGoal() {
+    const rect = crate.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2 - stageRect().left;
+    const cy = rect.top + rect.height / 2 - stageRect().top;
+    return Math.hypot(cx - goalX, cy - goalY) < goalR * 1.1;
   }
 
   function onDown(event) {
     if (api.isOver()) return;
-    const size = box.getBoundingClientRect();
+    const size = crate.getBoundingClientRect();
     dragId = event.pointerId;
-    moved = false;
     offsetX = event.clientX - (size.left + size.width / 2);
     offsetY = event.clientY - (size.top + size.height / 2);
-    box.setPointerCapture(event.pointerId);
+    crate.setPointerCapture(event.pointerId);
     event.preventDefault();
   }
 
   function onMove(event) {
     if (dragId !== event.pointerId) return;
-    const area = stage.getBoundingClientRect();
-    const nextX = clamp(event.clientX - area.left - offsetX, 46, area.width - 46);
-    const nextY = clamp(event.clientY - area.top - offsetY, 46, area.height - 46);
-    if (Math.abs(nextX - x) > 3 || Math.abs(nextY - y) > 3) moved = true;
-    x = nextX;
-    y = nextY;
-    place();
+    const area = stageRect();
+    x = clamp(event.clientX - area.left - offsetX, 34, area.width - 34);
+    y = clamp(event.clientY - area.top - offsetY, 34, area.height - 34);
+    placeCrate();
   }
 
   function onUp(event) {
     if (dragId !== event.pointerId) return;
     dragId = null;
-    if (moved) api.end({ win: true });
+    if (!onGoal()) return;
+    rounds++;
+    goal.classList.add("hit");
+    setTimeout(newRound, 220);
   }
 
-  box.addEventListener("pointerdown", onDown);
-  box.addEventListener("pointermove", onMove);
-  box.addEventListener("pointerup", onUp);
-  box.addEventListener("pointercancel", onUp);
-  place();
+  crate.addEventListener("pointerdown", onDown);
+  crate.addEventListener("pointermove", onMove);
+  crate.addEventListener("pointerup", onUp);
+  crate.addEventListener("pointercancel", onUp);
 
-  return { destroy: function () {} };
+  newRound();
+
+  return {
+    tick: function () {},
+    report: function () {
+      return { rounds: rounds };
+    },
+    destroy: function () {},
+  };
 }
 
 /* ---------- king: mechanic (royal seal) ---------- */
