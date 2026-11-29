@@ -11,7 +11,7 @@ const CHARACTERS = [
     id: "lancer",
     name: "lancer",
     src: "assets/lancer.jpg",
-    theme: "rouxls",
+    theme: "lancer",
   },
 ];
 
@@ -368,7 +368,8 @@ function voteOutcome() {
 function resolveTheme() {
   const outcome = voteOutcome();
   if (outcome === "draw") {
-    return ["rouxls", "king", "kround"][Math.floor(Math.random() * 3)];
+    const themes = ["rouxls", "king", "kround", "lancer"];
+    return themes[Math.floor(Math.random() * themes.length)];
   }
   if (outcome === "none") return "alt";
   return outcome;
