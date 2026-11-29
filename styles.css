@@ -176,6 +176,48 @@ body {
   width: min(340px, 82vw);
 }
 
+/* ---------- menu: dialogue under the shopkeeper ---------- */
+
+.menu-boxes {
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: clamp(8px, 1.4vmin, 14px);
+}
+
+.menu-boxes .dialogue {
+  min-height: clamp(84px, 15vh, 130px);
+}
+
+.menu-boxes .dialogue {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+}
+
+.menu-choices {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2vmin, 12px);
+}
+
+.menu-choice {
+  font: inherit;
+  font-size: clamp(16px, 2.5vmin, 26px);
+  line-height: 1;
+  text-align: left;
+  color: var(--ink);
+  background: #000;
+  border: 3px solid var(--ink);
+  padding: clamp(10px, 2vmin, 18px) clamp(12px, 2.4vmin, 22px);
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.menu-choice.sel,
+.menu-choice:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 /* ---------- lobby ---------- */
 
 .lobby {
@@ -844,7 +886,6 @@ body {
   transform: translate(-50%, -50%);
   cursor: grab;
   touch-action: none;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
 }
 
 .duke-goal {
@@ -853,7 +894,6 @@ body {
   border-radius: 14px;
   background: rgba(74, 222, 128, 0.3);
   border: 2px solid rgba(74, 222, 128, 0.85);
-  box-shadow: inset 0 0 18px rgba(74, 222, 128, 0.28);
   transition: background 0.18s ease;
 }
 
@@ -909,7 +949,6 @@ body {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 0 6px rgba(214, 219, 255, 0.35));
 }
 
 .spade .snum {
@@ -924,7 +963,6 @@ body {
 }
 
 .spade.hit .spade-img {
-  filter: drop-shadow(0 0 8px var(--accent));
 }
 
 /* ---------- chainmail ---------- */
@@ -1006,7 +1044,6 @@ body {
 }
 
 .cm-heart.hurt {
-  filter: drop-shadow(0 0 10px #ff2b3a);
 }
 
 .cm-chain {
@@ -1108,7 +1145,6 @@ body {
 }
 
 .sb-heart.hurt {
-  filter: drop-shadow(0 0 12px #ff2b3a);
 }
 
 .sb-duck {
@@ -1116,7 +1152,6 @@ body {
   left: 0;
   top: 0;
   pointer-events: none;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
 }
 
 .sb-pointer {
@@ -1125,11 +1160,9 @@ body {
   top: 0;
   pointer-events: none;
   transform-origin: 0% 50%;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
 }
 
 .sb-duck.bad {
-  filter: drop-shadow(0 0 14px #ff4fa3);
 }
 
 .sb-dot {
@@ -1140,7 +1173,6 @@ body {
   height: 9px;
   border-radius: 50%;
   background: #ff2f3a;
-  box-shadow: 0 0 14px 5px rgba(255, 47, 58, 0.45);
   pointer-events: none;
   z-index: 4;
 }
