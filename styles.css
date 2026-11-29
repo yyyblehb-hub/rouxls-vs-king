@@ -996,10 +996,13 @@ body {
   pointer-events: none;
 }
 
-.cm-heart svg {
+.cm-heart svg,
+.cm-heart .soul-img {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .cm-heart.hurt {
@@ -1095,10 +1098,13 @@ body {
   pointer-events: none;
 }
 
-.sb-heart svg {
+.sb-heart svg,
+.sb-heart .soul-img {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .sb-heart.hurt {
@@ -1292,6 +1298,34 @@ body {
   color: var(--accent);
   font-size: clamp(11px, 1.5vmin, 14px);
   text-align: left;
+}
+
+/* ---------- no save, no select ---------- */
+
+html,
+body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+}
+
+img {
+  -webkit-user-drag: none;
+  user-drag: none;
+  pointer-events: none;
+}
+
+.duke-box,
+.duke-box img,
+.spade-img {
+  pointer-events: auto;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* ---------- mid-fight chat ---------- */

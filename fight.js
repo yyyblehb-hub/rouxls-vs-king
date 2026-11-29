@@ -272,21 +272,7 @@ function pieceMarkup(rows, fill, width, height) {
 }
 
 function heartMarkup() {
-  return pieceMarkup(
-    [
-      ".##...##.",
-      "#########",
-      "#########",
-      "#########",
-      ".#######.",
-      "..#####..",
-      "...###...",
-      "....#....",
-    ],
-    "#ff2b3a",
-    9,
-    8
-  );
+  return '<img class="soul-img" src="assets/soul.png" alt="" draggable="false">';
 }
 
 function spadeMarkup() {

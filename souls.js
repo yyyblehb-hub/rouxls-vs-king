@@ -244,6 +244,9 @@ function createSoulBox(stage, api, options) {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
+  let grabX = 0;
+  let grabY = 0;
+
   function onDown(event) {
     if (api.isOver()) return;
     const point = inside(event);
@@ -255,18 +258,22 @@ function createSoulBox(stage, api, options) {
     ) {
       return;
     }
+
+    // drag only: you have to actually put your finger on the soul
+    const reach = soul.R * 2.4;
+    if (Math.hypot(point.x - soul.x, point.y - soul.y) > reach) return;
+
     soul.drag = event.pointerId;
+    grabX = point.x - soul.x;
+    grabY = point.y - soul.y;
     event.preventDefault();
-    soul.x = clamp(point.x, soul.R, soul.w - soul.R);
-    soul.y = clamp(point.y, soul.R, soul.h - soul.R);
-    soul.draw();
   }
 
   function onMove(event) {
     if (soul.drag !== event.pointerId) return;
     const point = inside(event);
-    soul.x = clamp(point.x, soul.R, soul.w - soul.R);
-    soul.y = clamp(point.y, soul.R, soul.h - soul.R);
+    soul.x = clamp(point.x - grabX, soul.R, soul.w - soul.R);
+    soul.y = clamp(point.y - grabY, soul.R, soul.h - soul.R);
     soul.draw();
   }
 

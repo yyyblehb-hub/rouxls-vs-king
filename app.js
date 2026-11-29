@@ -544,6 +544,23 @@ function act(action) {
 
 /* ---------- room code typing ---------- */
 
+/* ---------- no downloading ---------- */
+
+(function lockAssets() {
+  document.addEventListener("contextmenu", function (event) {
+    event.preventDefault();
+  });
+
+  document.addEventListener("dragstart", function (event) {
+    event.preventDefault();
+  });
+
+  document.addEventListener("selectstart", function (event) {
+    if (event.target && event.target.tagName === "INPUT") return;
+    event.preventDefault();
+  });
+})();
+
 (function wireRoomInput() {
   const input = document.getElementById("room-code-input");
   if (!input) return;
