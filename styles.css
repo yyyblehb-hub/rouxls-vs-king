@@ -247,10 +247,10 @@ body {
   text-align: left;
   color: var(--ink);
   background: #000000;
-  border: 20px solid transparent;
+  border: 14px solid transparent;
   border-image: url("assets/box.png") 30 fill stretch;
   padding: 0 clamp(6px, 1.6vmin, 14px);
-  min-height: clamp(86px, 12.5vh, 104px);
+  min-height: clamp(52px, 6.8vh, 64px);
   display: flex;
   align-items: center;
   cursor: pointer;
