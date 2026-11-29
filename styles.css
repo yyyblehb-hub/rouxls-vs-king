@@ -1212,6 +1212,13 @@ body {
   object-fit: contain;
 }
 
+.rchar img.char-sprite,
+.picon img.char-sprite,
+.fsprite img.char-sprite,
+.wicon img.char-sprite {
+  object-fit: contain;
+}
+
 /* ---------- theme vote ---------- */
 
 .theme-vote {

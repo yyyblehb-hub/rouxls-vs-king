@@ -112,6 +112,32 @@ const FIGHT_ATTACKS = {
       },
     },
   ],
+  kround: [
+    {
+      id: "kr-stomp",
+      name: "jump & stomp",
+      cost: 5,
+      desc: "11s · k round leaps and crushes the floor",
+      duration: 11,
+      kind: "kr",
+      tpGain: 10,
+      make: function (stage, api) {
+        return makeKroundAttack(stage, api, "stomp");
+      },
+    },
+    {
+      id: "kr-sparkles",
+      name: "sparkle shot",
+      cost: 20,
+      desc: "10s · crowns full of sparkles",
+      duration: 10,
+      kind: "kr",
+      tpGain: 14,
+      make: function (stage, api) {
+        return makeKroundAttack(stage, api, "sparkles");
+      },
+    },
+  ],
 };
 
 const fight = {
@@ -214,6 +240,7 @@ function paintFighter(prefix, player) {
   image.src = isKround ? "assets/kround-idle.png" : character.src;
   image.alt = isKround ? "k round" : character.name;
   if (isKround) image.className = "kimg";
+  else if (character.sprite) image.className = "char-sprite";
   sprite.appendChild(image);
 
   card.querySelector(".fname").textContent = isKround ? "k round" : character.name;
@@ -632,6 +659,7 @@ function endChallenge(result) {
       challenge.ctrl && challenge.ctrl.report
         ? challenge.ctrl.report()
         : { hits: 0, damage: 0 };
+    gained = def.tpGain || 0;
     line =
       "* k round is done. " +
       info.hits +
@@ -639,7 +667,8 @@ function endChallenge(result) {
       (info.hits === 1 ? "" : "s") +
       " — " +
       info.damage +
-      " hp taken.";
+      " hp taken" +
+      (gained ? " — " + actor + " gains " + gained + " tp." : ".");
   } else if (result.win) {
     line = "* challenge cleared. " + actor + " gains nothing.";
   } else {

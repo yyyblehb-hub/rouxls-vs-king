@@ -1,6 +1,13 @@
 const CHARACTERS = [
   { id: "rouxls", name: "rouxls kaard", src: "assets/rouxls.jpg" },
   { id: "king", name: "king", src: "assets/king.jpg" },
+  {
+    id: "kround",
+    name: "k round",
+    src: "assets/kround-idle.png",
+    sprite: true,
+    theme: "king",
+  },
 ];
 
 const screens = {
@@ -227,6 +234,7 @@ function portrait(character) {
   const img = document.createElement("img");
   img.src = character.src;
   img.alt = character.name;
+  if (character.sprite) img.classList.add("char-sprite");
   return img;
 }
 
