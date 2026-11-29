@@ -637,6 +637,112 @@ body {
   display: none;
 }
 
+/* ---------- attack transition ---------- */
+
+.swirl {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.swirl.on {
+  display: block;
+}
+
+.swirl b,
+.swirl i {
+  position: absolute;
+  left: var(--sx, 50%);
+  top: var(--sy, 50%);
+  width: var(--sw, 160px);
+  height: var(--sh, 160px);
+  transform-origin: center;
+  transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  opacity: 0;
+}
+
+.swirl i {
+  border: 3px solid var(--ink);
+}
+
+.swirl i + i {
+  border-color: var(--accent);
+}
+
+.swirl b {
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(244, 242, 255, 0.22) 0deg 14deg,
+    rgba(0, 0, 0, 0) 14deg 28deg
+  );
+}
+
+.swirl.on i {
+  animation: swirl-zoom 0.62s ease-in forwards;
+}
+
+.swirl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+.swirl.on::after {
+  animation: swirl-cover 0.62s linear forwards;
+}
+
+@keyframes swirl-cover {
+  0%,
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.swirl.on i + i {
+  animation-delay: 0.05s;
+}
+
+.swirl.on b {
+  animation: swirl-spin 0.62s ease-in forwards;
+}
+
+@keyframes swirl-zoom {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(var(--k, 6)) rotate(520deg);
+  }
+}
+
+@keyframes swirl-spin {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(calc(var(--k, 6) * 0.5)) rotate(-700deg);
+  }
+}
+
 /* ---------- dukes of puzzle ---------- */
 
 .ch-dukes {

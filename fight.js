@@ -332,6 +332,40 @@ function startAttack(def) {
 
 /* ---------- challenge shell ---------- */
 
+var swirlTimer = 0;
+
+function swirlZoom(target, done) {
+  const wrap = document.getElementById("swirl");
+  if (!wrap) {
+    done();
+    return;
+  }
+
+  const card = document.getElementById(target === "p1" ? "fa" : "fb");
+  const rect = card ? card.getBoundingClientRect() : null;
+  const width = rect && rect.width ? rect.width : 160;
+  const height = rect && rect.height ? rect.height : 160;
+  const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+  const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+  const reach = Math.hypot(window.innerWidth, window.innerHeight);
+
+  wrap.style.setProperty("--sx", cx + "px");
+  wrap.style.setProperty("--sy", cy + "px");
+  wrap.style.setProperty("--sw", width + "px");
+  wrap.style.setProperty("--sh", height + "px");
+  wrap.style.setProperty("--k", Math.max(3, (reach * 1.25) / Math.min(width, height)).toFixed(2));
+
+  wrap.classList.remove("on");
+  void wrap.offsetWidth;
+  wrap.classList.add("on");
+
+  clearTimeout(swirlTimer);
+  swirlTimer = setTimeout(function () {
+    wrap.classList.remove("on");
+    done();
+  }, 600);
+}
+
 function openChallenge(def, attacker, target, maker) {
   const stage = document.getElementById("ch-stage");
   stage.className = "ch-stage";
@@ -362,21 +396,23 @@ function openChallenge(def, attacker, target, maker) {
   document.getElementById("ch-result").hidden = true;
   document.getElementById("ch-result-line").textContent = "";
 
-  go("challenge");
+  swirlZoom(target, function () {
+    go("challenge");
 
-  challenge.ctrl = (maker || def.make)(stage, {
-    isOver: function () {
-      return challenge.over;
-    },
-    end: function (result) {
-      endChallenge(result);
-    },
-    attacker: attacker,
-    target: target,
+    challenge.ctrl = (maker || def.make)(stage, {
+      isOver: function () {
+        return challenge.over;
+      },
+      end: function (result) {
+        endChallenge(result);
+      },
+      attacker: attacker,
+      target: target,
+    });
+
+    challenge.last = performance.now();
+    challenge.raf = requestAnimationFrame(tickChallenge);
   });
-
-  challenge.last = performance.now();
-  challenge.raf = requestAnimationFrame(tickChallenge);
 }
 
 function tickChallenge(timestamp) {
