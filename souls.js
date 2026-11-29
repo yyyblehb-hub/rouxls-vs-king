@@ -7,6 +7,7 @@
 
 const audio = (function () {
   const THEMES = {
+    menu: "assets/themes/menu.mp3",
     rouxls: "assets/themes/rouxls.mp3",
     king: "assets/themes/king.mp3",
   };
@@ -70,7 +71,7 @@ const audio = (function () {
   }
 
   function menu() {
-    set("menu", [THEMES.rouxls]);
+    set("menu", [THEMES.menu]);
   }
 
   function fight(kind) {
