@@ -214,7 +214,13 @@ body {
   width: 100%;
   height: auto;
   aspect-ratio: 2119 / 1262;
-  margin: 0;
+  margin: clamp(12px, 2.4vh, 28px) 0 0;
+}
+
+#screen-menu .menu-boxes {
+  flex: 0 0 auto;
+  margin-left: clamp(8px, 2vmin, 20px);
+  margin-right: clamp(8px, 2vmin, 20px);
 }
 
 #screen-menu .stage img {
@@ -254,10 +260,12 @@ body {
   text-align: left;
   color: var(--ink);
   background: #000000;
-  border: 26px solid transparent;
+  border: 20px solid transparent;
   border-image: url("assets/box.png") 30 fill stretch;
-  padding: 0 clamp(4px, 1.2vmin, 10px);
-  min-height: 92px;
+  padding: 0 clamp(6px, 1.6vmin, 14px);
+  min-height: clamp(86px, 12.5vh, 104px);
+  display: flex;
+  align-items: center;
   cursor: pointer;
 }
 
@@ -483,16 +491,20 @@ body {
   }
 
   .line {
-    font-size: clamp(16px, 4.2vw, 30px);
-    line-height: 1.55;
+    font-size: clamp(20px, 5.6vw, 34px);
+    line-height: 1.5;
   }
 
   .opt {
-    font-size: clamp(13px, 3.4vw, 26px);
+    font-size: clamp(17px, 4.6vw, 30px);
+  }
+
+  .menu-choice {
+    font-size: clamp(18px, 5vw, 32px);
   }
 
   .caption {
-    font-size: clamp(12px, 3vw, 18px);
+    font-size: clamp(15px, 3.8vw, 22px);
   }
 
   .lobby {
