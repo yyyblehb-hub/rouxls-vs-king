@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://rouxls-vs-king-hs4cmw.freebuff.site"
-          for f in index.html styles.css app.js souls.js fight.js; do
+          for f in index.html styles.css app.js souls.js fight.js net.js; do
             curl -fsSL "$BASE/$f" -o "$f"
           done
           mkdir -p assets/fonts assets/themes
