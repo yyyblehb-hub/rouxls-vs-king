@@ -24,7 +24,8 @@ jobs:
           curl -fsSL "https://files.catbox.moe/i5rml4.mp3" -o assets/ult.mp3
           curl -fsSL "https://files.catbox.moe/9mig7m.mp3" -o assets/flash.mp3
           curl -fsSL "https://files.catbox.moe/e2k166.mp3" -o assets/box.mp3
-          ls -l assets/dig.mp3 assets/win.mp3 assets/ult.mp3 assets/flash.mp3 assets/box.mp3 assets/themes/tem.mp3
+          curl -fsSL "https://files.catbox.moe/dtru06.mp3" -o assets/laugh.mp3
+          ls -l assets/dig.mp3 assets/win.mp3 assets/ult.mp3 assets/flash.mp3 assets/box.mp3 assets/laugh.mp3 assets/themes/tem.mp3
 
       - name: Commit
         run: |
