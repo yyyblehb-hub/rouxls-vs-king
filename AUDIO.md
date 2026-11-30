@@ -2,16 +2,19 @@
 
 Menu, lobby and draft screens loop `themes/menu.mp3`. A match loops the voted theme. A knockout stops the fight music, plays a short win jingle, then 5 seconds of the winner's theme; leaving the victory screen early no longer pauses whatever plays next. A knockout during the K round encounter clears the silence flag, so music returns on the menu.
 
+## Every track lives in the pocket dimension
+
+No music ships in the site bundle. `souls.js` holds `AUDIO_HOSTS`, an ordered list of hosts that serve the repo's `assets/` paths:
+
+1. `https://rouxls-vs-king.onrender.com` (primary)
+2. `https://raw.githubusercontent.com/yyyblehb-hub/rouxls-vs-king/main` (fallback)
+
+Playback starts on the first host and falls through to the next one if a file is missing. When a host fills up, add the new one to the bottom of `AUDIO_HOSTS` and upload the same paths there; nothing else changes.
+
+To add a track: put the file in the repo under `assets/` (the `pocket-audio` workflow shows the fetch-and-commit pattern), confirm it answers on both hosts, then reference its repo path in `souls.js`. Only tiny one-shot sound effects (`vanish.mp3`) stay inside the bundle.
+
 ## Bitrate and deploy budget
 
-All three themes are encoded at **128 kbps, 44.1 kHz stereo** (they were 192 kbps). Same tracks, same lengths, about 2.4 MB lighter, so the deploy sits at roughly 6.0 MB of the 10 MiB Cloudflare cap instead of 9.2 MB.
+All themes are encoded at **128 kbps, 44.1 kHz stereo**. Since the music moved out of the bundle, the deploy is about 4.0 MB of the 10 MiB Cloudflare cap, most of it the shop video and art.
 
-| file | length | size at 128 kbps |
-| --- | --- | --- |
-| `themes/menu.mp3` | 1:19 | 1.24 MB |
-| `themes/rouxls.mp3` | 1:01 | 0.99 MB |
-| `themes/king.mp3` | 2:52 | 2.69 MB |
-
-The 192 kbps originals are kept out of the deploy in `raw/themes-192k/`.
-
-Budget rule for new characters: encode every new theme at 128 kbps and keep it to about 2 minutes (1.9 MB) or less. Art costs about 75 KB per character (portrait plus sprites). The deploy currently has about 4.4 MB of headroom, which is roughly two more characters. Past that, host the themes outside the deploy and load them by URL rather than raising the bitrate back up.
+Budget rule for new characters: keep art small and put every new track in the pocket dimension rather than the bundle.
