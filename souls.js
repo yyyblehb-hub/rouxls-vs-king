@@ -534,11 +534,13 @@ function makeLaser(stage, api) {
     dy = clamp(dy + Math.sin(angle) * speed * delta, 0, soul.h);
     dot.style.transform = "translate(" + (dx - 4) + "px," + (dy - 4) + "px)";
 
+    // the flashlight stays put — only its beam turns to follow the red dot
     const pointerH = pointerW * 0.42;
-    const baseX = soul.w - pointerW * 0.9;
-    const baseY = clamp(dy - pointerH / 2, 0, Math.max(0, soul.h - pointerH));
-    const tilt =
-      (Math.atan2(dy - (baseY + pointerH / 2), dx - baseX) * 180) / Math.PI - 180;
+    const baseX = soul.w - pointerW * 0.92;
+    const baseY = Math.max(0, (soul.h - pointerH) / 2);
+    const pivotX = baseX + pointerW / 2;
+    const pivotY = baseY + pointerH / 2;
+    const tilt = (Math.atan2(dy - pivotY, dx - pivotX) * 180) / Math.PI - 180;
     pointer.style.transform =
       "translate(" + baseX + "px," + baseY + "px) rotate(" + tilt + "deg)";
 

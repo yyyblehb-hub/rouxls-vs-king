@@ -19,7 +19,6 @@ const screens = {
   boot: document.getElementById("screen-boot"),
   menu: document.getElementById("screen-menu"),
   create: document.getElementById("screen-create"),
-  join: document.getElementById("screen-join"),
   select: document.getElementById("screen-select"),
   ready: document.getElementById("screen-ready"),
   fight: document.getElementById("screen-fight"),
@@ -89,12 +88,6 @@ function enter(name) {
   if (name === "create") {
     selectOption("create", 0);
     renderLobby();
-  }
-  if (name === "join") {
-    selectOption("join", 0);
-    typeLine(document.getElementById("join-line"), "* awhuaha~... got a code?");
-    const input = document.getElementById("room-code-input");
-    if (input) setTimeout(function () { input.focus(); }, 60);
   }
   if (name === "select") {
     state.picks = { p1: null, p2: null };
@@ -195,9 +188,13 @@ async function createRoom() {
   }
 }
 
+function codeLine() {
+  return document.getElementById("menu-line");
+}
+
 async function joinRoom(raw) {
   const code = String(raw || "").trim().toUpperCase();
-  const line = document.getElementById("join-line");
+  const line = codeLine();
   if (code.length < 4) {
     line.textContent = "* that code is too short.";
     return;
@@ -567,7 +564,6 @@ function act(action) {
     createRoom();
     return;
   }
-  if (action === "join") go("join");
   if (action === "leave") {
     nextShopkeeper();
     return;
@@ -638,6 +634,23 @@ function act(action) {
     event.preventDefault();
     event.stopPropagation();
     joinRoom(input.value);
+  });
+
+  function shopLine(tem) {
+    return tem ? "* Hoi... Welcom to.... Col tem Geym!!!!" : "* The sunset... It's breathtaking, isn't it?";
+  }
+
+  function temShop() {
+    const stage = document.querySelector("#screen-menu .stage");
+    return !!(stage && stage.classList.contains("shop-2"));
+  }
+
+  input.addEventListener("focus", function () {
+    typeLine(codeLine(), temShop() ? "* Giv Cod=God... Jfhshg" : "* You got a code?....");
+  });
+
+  input.addEventListener("blur", function () {
+    typeLine(codeLine(), shopLine(temShop()));
   });
 })();
 

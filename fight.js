@@ -283,9 +283,33 @@ function spadeMarkup() {
 
 /* ---------- test room ---------- */
 
+function resetListScroll(list) {
+  const box = list && list.closest(".attackbox");
+  if (!box) return;
+  box.scrollTop = 0;
+  requestAnimationFrame(function () {
+    box.scrollTop = 0;
+  });
+  setTimeout(function () {
+    box.scrollTop = 0;
+  }, 120);
+}
+
+function markSides() {
+  const me = NET.online ? NET.mine() : "p1";
+  [["fa", "p1"], ["fb", "p2"]].forEach(function (pair) {
+    const card = document.getElementById(pair[0]);
+    if (!card) return;
+    const mine = pair[1] === me;
+    card.classList.toggle("you", mine);
+    card.classList.toggle("foe", !mine);
+  });
+}
+
 function renderTestRoom() {
   paintFighter("fa", "p1");
   paintFighter("fb", "p2");
+  markSides();
 
   document.getElementById("fa").classList.remove("acting");
   document.getElementById("fb").classList.add("acting");
@@ -411,7 +435,7 @@ function paintFighter(prefix, player) {
     return;
   }
 
-  card.querySelector(".hpnum").textContent = fight.hp[player] + "/" + MAX_HP + " hp";
+  card.querySelector(".hpnum").textContent = fight.hp[player] + "/" + MAX_HP;
   card.querySelector(".meter.hp i").style.width = (fight.hp[player] / MAX_HP) * 100 + "%";
   card.querySelector(".tpnum").textContent = fight.tp[player] + "/" + MAX_TP + " tp";
   card.querySelector(".meter.tp i").style.width = (fight.tp[player] / MAX_TP) * 100 + "%";
@@ -433,6 +457,7 @@ function renderFight() {
 
   paintFighter("fa", "p1");
   paintFighter("fb", "p2");
+  markSides();
 
   const attacker = fight.turn;
   const actor = characterOf(attacker);
@@ -443,6 +468,7 @@ function renderFight() {
 
   const list = document.getElementById("attack-list");
   list.innerHTML = "";
+  resetListScroll(list);
 
   if (NET.online && attacker !== NET.mine()) {
     const krTurn = kr && kr.active;
@@ -608,35 +634,13 @@ function clearSpectate() {
 var swirlTimer = 0;
 
 function swirlZoom(target, done) {
-  const wrap = document.getElementById("swirl");
-  if (!wrap) {
-    done();
-    return;
+  const screen = document.getElementById("screen-challenge");
+  if (screen) {
+    screen.classList.remove("swipe-in");
+    void screen.offsetWidth;
+    screen.classList.add("swipe-in");
   }
-
-  const card = document.getElementById(target === "p1" ? "fa" : "fb");
-  const rect = card ? card.getBoundingClientRect() : null;
-  const width = rect && rect.width ? rect.width : 160;
-  const height = rect && rect.height ? rect.height : 160;
-  const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-  const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
-  const reach = Math.hypot(window.innerWidth, window.innerHeight);
-
-  wrap.style.setProperty("--sx", cx + "px");
-  wrap.style.setProperty("--sy", cy + "px");
-  wrap.style.setProperty("--sw", width + "px");
-  wrap.style.setProperty("--sh", height + "px");
-  wrap.style.setProperty("--k", Math.max(3, (reach * 1.25) / Math.min(width, height)).toFixed(2));
-
-  wrap.classList.remove("on");
-  void wrap.offsetWidth;
-  wrap.classList.add("on");
-
-  clearTimeout(swirlTimer);
-  swirlTimer = setTimeout(function () {
-    wrap.classList.remove("on");
-    done();
-  }, 600);
+  done();
 }
 
 function openChallenge(def, attacker, target, maker) {
@@ -873,18 +877,19 @@ function endChallenge(result) {
 
   fight.tp[attacker] = Math.min(MAX_TP, fight.tp[attacker] + gained);
 
-  document.getElementById("ch-result-line").textContent = line;
-  document.getElementById("ch-result").hidden = false;
-  document.getElementById("ch-note").textContent = "";
-  document.getElementById("ch-tp").textContent =
-    fight.tp[attacker] + "/" + MAX_TP + " tp";
-
   if (NET.online && !state.spectate) {
     NET.send(
       "result",
       netSnapshot({ line: line })
     );
   }
+
+  // no result screen: the fight comes straight back
+  document.getElementById("ch-result").hidden = true;
+  document.getElementById("ch-note").textContent = "";
+  document.getElementById("ch-tp").textContent =
+    fight.tp[attacker] + "/" + MAX_TP + " tp";
+  setTimeout(closeChallenge, 300);
 }
 
 function netSnapshot(extra) {
@@ -1149,10 +1154,13 @@ function makeDukes(stage, api) {
   function onUp(event) {
     if (dragId !== event.pointerId) return;
     dragId = null;
+    if (rounds > 0) return;
     if (!onGoal()) return;
-    rounds++;
+    rounds = 1;
     goal.classList.add("hit");
-    setTimeout(newRound, 220);
+    setTimeout(function () {
+      api.end({ win: true });
+    }, 260);
   }
 
   crate.addEventListener("pointerdown", onDown);

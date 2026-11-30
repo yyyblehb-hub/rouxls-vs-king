@@ -26,7 +26,7 @@
     <div class="boxes menu-boxes menu-bottom">
       <div class="menu-choices">
         <button class="opt menu-choice sel" type="button" data-action="create">create lobby</button>
-        <button class="opt menu-choice" type="button" data-action="join">join lobby</button>
+        <input id="room-code-input" class="room-input menu-code" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="room code to join">
       </div>
     </div>
     <button class="opt menu-choice menu-leave" type="button" data-action="leave">leave</button>
@@ -52,17 +52,6 @@
     </div>
   </section>
 
-  <section id="screen-join" class="screen tall" aria-label="join lobby">
-    <div class="boxes">
-      <div class="box dialogue">
-        <p class="line" id="join-line"></p>
-        <input id="room-code-input" class="room-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="room code">
-      </div>
-      <div class="menu-choices">
-        <button class="opt menu-choice sel" type="button" data-action="back">back</button>
-      </div>
-    </div>
-  </section>
 
   <section id="screen-select" class="screen board" aria-label="character select">
     <h1 class="title">choose your character</h1>
@@ -127,34 +116,38 @@
 
   <section id="screen-fight" class="screen fight" aria-label="fight">
     <div class="arena">
-      <div class="fighter" id="fa">
-        <span class="ftag">p1</span>
+      <div class="fighter foe" id="fa">
         <div class="fsprite"></div>
+        <div class="fmeta">
+          <span class="fname">&mdash;</span>
+          <div class="meter hp"><i></i></div>
+          <div class="meter tp"><i></i></div>
+          <span class="mnum tpnum">5/100 tp</span>
+        </div>
+        <span class="fclock hpnum">20/20</span>
         <div class="fbubble" aria-live="polite"></div>
-        <span class="fname">&mdash;</span>
-        <div class="meter hp"><i></i></div>
-        <span class="mnum hpnum">20/20 hp</span>
-        <div class="meter tp"><i></i></div>
-        <span class="mnum tpnum">5/100 tp</span>
       </div>
-      <div class="fmid">
-        <span class="fvs">vs</span>
-        <span class="turn" id="fight-turn"></span>
+      <div class="mid">
+        <div class="fmid">
+          <span class="fvs">vs</span>
+          <span class="turn" id="fight-turn"></span>
+        </div>
+        <div class="box options attackbox">
+          <p class="caption" id="attack-for"></p>
+          <div id="attack-list"></div>
+        </div>
       </div>
-      <div class="fighter" id="fb">
-        <span class="ftag">p2</span>
+      <div class="fighter you" id="fb">
         <div class="fsprite"></div>
+        <div class="fmeta">
+          <span class="fname">&mdash;</span>
+          <div class="meter hp"><i></i></div>
+          <div class="meter tp"><i></i></div>
+          <span class="mnum tpnum">5/100 tp</span>
+        </div>
+        <span class="fclock hpnum">20/20</span>
         <div class="fbubble" aria-live="polite"></div>
-        <span class="fname">&mdash;</span>
-        <div class="meter hp"><i></i></div>
-        <span class="mnum hpnum">20/20 hp</span>
-        <div class="meter tp"><i></i></div>
-        <span class="mnum tpnum">5/100 tp</span>
       </div>
-    </div>
-    <div class="box options attackbox">
-      <p class="caption" id="attack-for"></p>
-      <div id="attack-list"></div>
     </div>
 
     <button class="chat-btn" id="chat-btn" type="button" aria-label="open chat" hidden>chat</button>
@@ -208,7 +201,6 @@
     </div>
   </section>
 
-  <div class="swirl" id="swirl" aria-hidden="true"><b></b><i></i><i></i></div>
 
   <script src="net.js"></script>
   <script src="app.js"></script>
