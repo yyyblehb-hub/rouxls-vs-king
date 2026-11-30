@@ -16,11 +16,13 @@
   </button>
 
   <section id="screen-menu" class="screen" aria-label="main menu">
+    <div class="boxes menu-boxes menu-top">
+      <div class="box dialogue"><p class="line" id="menu-line"></p></div>
+    </div>
     <div class="stage">
       <video id="shop-video" class="shop-video" src="assets/shop.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" aria-hidden="true" tabindex="-1"></video>
     </div>
-    <div class="boxes menu-boxes">
-      <div class="box dialogue"><p class="line" id="menu-line"></p></div>
+    <div class="boxes menu-boxes menu-bottom">
       <div class="menu-choices">
         <button class="opt menu-choice sel" type="button" data-action="create">create lobby</button>
         <button class="opt menu-choice" type="button" data-action="join">join lobby</button>

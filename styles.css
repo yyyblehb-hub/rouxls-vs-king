@@ -223,7 +223,15 @@ body {
   width: 100%;
   height: auto;
   aspect-ratio: 2 / 1;
-  margin: clamp(12px, 2.4vh, 28px) 0 0;
+  margin: clamp(8px, 1.4vmin, 16px) 0 0;
+}
+
+#screen-menu .menu-boxes.menu-top {
+  margin-top: clamp(12px, 2.4vh, 28px);
+}
+
+#screen-menu .menu-boxes.menu-bottom {
+  margin-top: clamp(8px, 1.4vmin, 16px);
 }
 
 .menu-more {
