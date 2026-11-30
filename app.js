@@ -519,28 +519,47 @@ document.addEventListener("click", function (event) {
   if (option) act(option.dataset.action);
 });
 
-/* shopkeeper 2 (tem shop): slow cross-fade over the video */
+/* leave: the whole screen fades to black, the next shopkeeper fades in */
+let shopFading = false;
+
 function nextShopkeeper() {
   const stage = document.querySelector("#screen-menu .stage");
   const video = document.getElementById("shop-video");
   const image = document.getElementById("shop-image");
-  if (!stage || !video || !image) return;
+  const fade = document.getElementById("screen-fade");
+  if (!stage || !video || !image || !fade || shopFading) return;
 
-  const second = stage.classList.toggle("shop-2");
-  video.classList.toggle("is-hidden", second);
-  image.classList.toggle("is-hidden", !second);
-  typeLine(
-    document.getElementById("menu-line"),
-    second ? "* Hoi... Welcom to.... Col tem Geym!!!!" : "* The sunset... It's breathtaking, isn't it?"
-  );
+  shopFading = true;
+  fade.classList.add("is-on");
 
-  if (second) {
-    video.pause();
-  } else {
-    video.muted = true;
-    const p = video.play();
-    if (p && p.catch) p.catch(function () {});
-  }
+  setTimeout(function () {
+    const second = stage.classList.toggle("shop-2");
+    video.classList.toggle("is-hidden", second);
+    image.classList.toggle("is-hidden", !second);
+
+    typeLine(
+      document.getElementById("menu-line"),
+      second ? "* Hoi... Welcom to.... Col tem Geym!!!!" : "* The sunset... It's breathtaking, isn't it?"
+    );
+
+    if (second) {
+      video.pause();
+      audio.shop();
+    } else {
+      audio.menu();
+      video.muted = true;
+      const p = video.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+
+    setTimeout(function () {
+      fade.classList.remove("is-on");
+    }, 320);
+
+    setTimeout(function () {
+      shopFading = false;
+    }, 1900);
+  }, 1500);
 }
 
 function act(action) {

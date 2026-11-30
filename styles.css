@@ -109,7 +109,6 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-  transition: opacity 2.5s linear;
 }
 
 .stage .is-hidden {
@@ -247,9 +246,30 @@ body {
   margin-top: clamp(8px, 1.4vmin, 16px);
 }
 
-/* leave spans the height of two buttons + the gap between them */
-#screen-menu .menu-choice[data-action="leave"] {
-  min-height: calc(2 * clamp(52px, 6.8vh, 64px) + clamp(6px, 1.2vmin, 12px));
+/* leave sits on its own in the bottom-left corner */
+.menu-leave {
+  position: fixed;
+  left: clamp(8px, 2vmin, 20px);
+  bottom: calc(clamp(8px, 2vmin, 20px) + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  min-height: clamp(42px, 5.6vh, 54px);
+  border-width: 11px;
+  padding: 0 clamp(12px, 3vmin, 24px);
+  z-index: 5;
+}
+
+#screen-fade {
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s linear;
+  z-index: 80;
+}
+
+#screen-fade.is-on {
+  opacity: 1;
 }
 
 .menu-more {

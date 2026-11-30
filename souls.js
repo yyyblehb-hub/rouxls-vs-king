@@ -14,6 +14,7 @@ const audio = (function () {
     king: AUDIO_BASE + "/assets/themes/king.mp3",
     kround: AUDIO_BASE + "/assets/themes/kround.mp3",
     lancer: "assets/themes/lancer.mp3",
+    tem: "assets/themes/tem.mp3",
   };
 
   let ctx = null;
@@ -82,6 +83,10 @@ const audio = (function () {
 
   function menu() {
     set("menu", [THEMES.menu]);
+  }
+
+  function shop() {
+    set("shop", [THEMES.tem]);
   }
 
   function fight(kind) {
@@ -177,6 +182,7 @@ const audio = (function () {
   return {
     ensure: ensure,
     menu: menu,
+    shop: shop,
     fight: fight,
     stopMusic: stopMusic,
     setSilent: setSilent,
