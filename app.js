@@ -519,9 +519,28 @@ document.addEventListener("click", function (event) {
   if (option) act(option.dataset.action);
 });
 
-/* hook for the next shopkeeper screen: swap the art + dialogue here */
+/* shopkeeper 2 (tem shop): slow cross-fade over the video */
 function nextShopkeeper() {
-  return;
+  const stage = document.querySelector("#screen-menu .stage");
+  const video = document.getElementById("shop-video");
+  const image = document.getElementById("shop-image");
+  if (!stage || !video || !image) return;
+
+  const second = stage.classList.toggle("shop-2");
+  video.classList.toggle("is-hidden", second);
+  image.classList.toggle("is-hidden", !second);
+  typeLine(
+    document.getElementById("menu-line"),
+    second ? "* Hoi... Welcom to.... Col tem Geym!!!!" : "* The sunset... It's breathtaking, isn't it?"
+  );
+
+  if (second) {
+    video.pause();
+  } else {
+    video.muted = true;
+    const p = video.play();
+    if (p && p.catch) p.catch(function () {});
+  }
 }
 
 function act(action) {
