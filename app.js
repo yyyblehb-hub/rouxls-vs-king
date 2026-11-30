@@ -78,7 +78,13 @@ if (menuMore && menuScreen) {
 function enter(name) {
   if (name === "menu") {
     selectOption("menu", 0);
-    typeLine(document.getElementById("menu-line"), "* awhuaha~... New here?");
+    typeLine(document.getElementById("menu-line"), "* The sunset... It's breathtaking, isn't it?");
+    const shop = document.getElementById("shop-video");
+    if (shop) {
+      shop.muted = true;
+      const p = shop.play();
+      if (p && p.catch) p.catch(function () {});
+    }
   }
   if (name === "create") {
     selectOption("create", 0);
@@ -513,12 +519,21 @@ document.addEventListener("click", function (event) {
   if (option) act(option.dataset.action);
 });
 
+/* hook for the next shopkeeper screen: swap the art + dialogue here */
+function nextShopkeeper() {
+  return;
+}
+
 function act(action) {
   if (action === "create") {
     createRoom();
     return;
   }
   if (action === "join") go("join");
+  if (action === "leave") {
+    nextShopkeeper();
+    return;
+  }
   if (action === "back") {
     if (NET.online) {
       NET.close();

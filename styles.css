@@ -95,6 +95,19 @@ body {
   filter: brightness(0.9);
 }
 
+.stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  background: #000000;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .boxes {
   flex: 0 0 33vh;
   min-height: 120px;
@@ -209,7 +222,7 @@ body {
   flex: 0 0 auto;
   width: 100%;
   height: auto;
-  aspect-ratio: 2119 / 1262;
+  aspect-ratio: 2 / 1;
   margin: clamp(12px, 2.4vh, 28px) 0 0;
 }
 
