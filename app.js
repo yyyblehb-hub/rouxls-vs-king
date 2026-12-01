@@ -17,6 +17,7 @@ const screens = {
   create: document.getElementById("screen-create"),
   chars: document.getElementById("screen-chars"),
   gacha: document.getElementById("screen-gacha"),
+  ach: document.getElementById("screen-ach"),
   select: document.getElementById("screen-select"),
   ready: document.getElementById("screen-ready"),
   fight: document.getElementById("screen-fight"),
@@ -98,9 +99,149 @@ function addWin(player) {
   wins[mySide()] += 1;
   saveWins(wins);
   paintWinCount();
+  unlockAch("victory");
 }
 
 paintWinCount();
+
+/* ---------- achievements ---------- */
+
+const ACHIEVEMENTS = [
+  {
+    id: "victory",
+    name: "Victory of a child",
+    icon: "assets/ach-victory.jpg",
+    bio: "Win your first game",
+  },
+  {
+    id: "saxfull",
+    name: "Saxfull day",
+    icon: "assets/gacha-guy-2.png",
+    bio: "go into your first gacha room",
+  },
+  {
+    id: "world",
+    name: "The world revolving",
+    icon: "assets/jevil.jpg",
+    bio: "survive jevil's 25 tp attack",
+  },
+];
+
+const ACH_KEY = "uwu-ach";
+
+function readAch() {
+  try {
+    const raw = window.localStorage.getItem(ACH_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(saved)) return saved;
+  } catch (error) {
+    /* no storage here, nothing sticks */
+  }
+  return [];
+}
+
+function saveAch(list) {
+  try {
+    window.localStorage.setItem(ACH_KEY, JSON.stringify(list));
+  } catch (error) {
+    /* the list just will not stick */
+  }
+}
+
+function hasAch(id) {
+  return readAch().indexOf(id) >= 0;
+}
+
+let achToastTimer = 0;
+
+// a stripe swipes up from the bottom with the icon and the name
+function showAchToast(ach) {
+  const toast = document.getElementById("ach-toast");
+  if (!toast) return;
+  document.getElementById("ach-toast-img").src = ach.icon;
+  document.getElementById("ach-toast-name").textContent = ach.name;
+  window.clearTimeout(achToastTimer);
+  toast.hidden = false;
+  requestAnimationFrame(function () {
+    toast.classList.add("is-on");
+  });
+  achToastTimer = window.setTimeout(function () {
+    toast.classList.remove("is-on");
+    window.setTimeout(function () {
+      toast.hidden = true;
+    }, 500);
+  }, 3600);
+}
+
+function unlockAch(id) {
+  const ach = ACHIEVEMENTS.filter(function (a) {
+    return a.id === id;
+  })[0];
+  if (!ach || hasAch(id)) return;
+  const list = readAch();
+  list.push(id);
+  saveAch(list);
+  showAchToast(ach);
+  if (state.screen === "ach") renderAchList();
+}
+
+function renderAchList() {
+  const list = document.getElementById("ach-list");
+  if (!list) return;
+  list.textContent = "";
+  ACHIEVEMENTS.forEach(function (ach) {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.className = "ach-row";
+    button.type = "button";
+    button.dataset.ach = ach.id;
+
+    const icon = document.createElement("span");
+    icon.className = "ach-icon";
+    const img = document.createElement("img");
+    img.src = ach.icon;
+    img.alt = "";
+    img.draggable = false;
+    icon.appendChild(img);
+
+    const name = document.createElement("span");
+    name.className = "ach-name";
+    name.textContent = ach.name;
+
+    button.appendChild(icon);
+    button.appendChild(name);
+    button.addEventListener("click", function () {
+      openAchPanel(ach.id);
+    });
+    row.appendChild(button);
+    list.appendChild(row);
+  });
+}
+
+function openAchPanel(id) {
+  const ach = ACHIEVEMENTS.filter(function (a) {
+    return a.id === id;
+  })[0];
+  const panel = document.getElementById("ach-panel");
+  if (!ach || !panel) return;
+  document.getElementById("ach-panel-img").src = ach.icon;
+  document.getElementById("ach-panel-name").textContent = ach.name;
+  document.getElementById("ach-panel-bio").textContent = ach.bio;
+  panel.classList.add("is-on");
+  panel.setAttribute("aria-hidden", "false");
+}
+
+function closeAchPanel() {
+  const panel = document.getElementById("ach-panel");
+  if (!panel) return;
+  panel.classList.remove("is-on");
+  panel.setAttribute("aria-hidden", "true");
+}
+
+(function wireAchPanel() {
+  const close = document.getElementById("ach-panel-close");
+  if (close) close.addEventListener("click", closeAchPanel);
+})();
 
 /* ---------- gacha room ---------- */
 
@@ -154,16 +295,20 @@ guyPairs.forEach(function (pair) {
 
 let gachaFade = 0;
 
-// stepping into the room fades the stall's music out for good: it stays quiet
-// in there, and the stall's track starts again when you walk back out
+// stepping into the room fades the stall's music out for good, slowly: it stays
+// quiet in there, and the stall's track starts again when you walk back out
+const GACHA_FADE_MS = 4200;
+
 function gachaMusic(on) {
   window.clearTimeout(gachaFade);
   if (on) {
-    audio.fadeMusic(0, 600);
+    audio.fadeMusic(0, GACHA_FADE_MS);
     gachaFade = window.setTimeout(function () {
       audio.stopMusic();
-    }, 700);
+    }, GACHA_FADE_MS + 200);
   } else {
+    // leaving cuts the sax off too, then the stall's music comes back
+    if (audio.stopGacha) audio.stopGacha();
     audio.fadeMusic(0.45, 300);
   }
 }
@@ -267,6 +412,10 @@ function enter(name) {
     renderLobby();
   }
   if (name === "chars") renderChars();
+  if (name === "ach") {
+    closeAchPanel();
+    renderAchList();
+  }
   if (name === "select") {
     state.picks = { p1: null, p2: null };
     state.choosing = NET.online ? NET.mine() : "p1";
@@ -821,12 +970,14 @@ function act(action) {
     go("menu");
   }
   if (action === "characters") go("chars");
+  if (action === "achievements") go("ach");
   if (action === "gacha") {
     if (!gachaUnlocked()) {
       typeLine(codeLine(), shopSays("gacha"));
       return;
     }
     paintGacha();
+    unlockAch("saxfull");
     go("gacha");
     return;
   }
@@ -917,6 +1068,11 @@ window.addEventListener("keydown", function (event) {
     if (selected) selected.click();
   } else if (event.key === "Escape") {
     event.preventDefault();
+    const panel = document.getElementById("ach-panel");
+    if (state.screen === "ach" && panel && panel.classList.contains("is-on")) {
+      closeAchPanel();
+      return;
+    }
     if (state.screen !== "menu") go("menu");
   }
 });

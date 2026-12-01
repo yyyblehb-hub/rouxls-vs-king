@@ -1156,6 +1156,17 @@ function endChallenge(result, mine) {
   let gained = 0;
   let line = "";
 
+  // standing through jevil's last attack is an achievement of its own
+  if (
+    def.id === "delusion" &&
+    !challenge.mirror &&
+    !result.cheat &&
+    fight.hp[challenge.target] > 0 &&
+    typeof unlockAch === "function"
+  ) {
+    unlockAch("world");
+  }
+
   if (result.cheat) {
     gained = def.cost;
     fight.hp[challenge.target] = maxHpOf(challenge.target);

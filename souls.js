@@ -428,7 +428,7 @@ const audio = (function () {
     }
   }
 
-  // the two lads in the gacha room: the small pair answers a semitone up
+  // the two lads in the gacha room: the small pair answers two semitones up
   let gachaEl = null;
 
   function gachaSound(higher) {
@@ -438,13 +438,25 @@ const audio = (function () {
         gachaEl = new Audio();
         gachaEl.volume = 0.8;
       }
-      gachaEl.playbackRate = higher ? 1.0595 : 1;
+      // 2^(2/12): two semitones, not one
+      gachaEl.playbackRate = higher ? 1.1225 : 1;
       gachaEl.currentTime = 0;
       if (fresh) playPath(gachaEl, THEMES.gacha);
       else {
         const played = gachaEl.play();
         if (played && played.catch) played.catch(function () {});
       }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  // walking out of the room cuts the sax off where it stands
+  function stopGacha() {
+    if (!gachaEl) return;
+    try {
+      gachaEl.pause();
+      gachaEl.currentTime = 0;
     } catch (error) {
       /* no sound, carry on */
     }
@@ -542,6 +554,7 @@ const audio = (function () {
     shoot: shoot,
     spit: spit,
     gacha: gachaSound,
+    stopGacha: stopGacha,
     fadeMusic: fadeMusic,
     flash: flash,
     stopFlash: stopFlash,
@@ -2568,20 +2581,22 @@ function makeDelusion(stage, api) {
   }
 
   function beam(x) {
-    const w = clamp(soul.w * 0.12, 14, 64);
+    const w = clamp(soul.w * 0.26, 26, 150);
     const el = document.createElement("div");
     el.className = "dk-beam";
     el.style.width = w + "px";
     el.style.left = x - w / 2 + "px";
     soul.box.appendChild(el);
-    beams.push({ el: el, life: 0.35 });
+    beams.push({ el: el, life: 0.5 });
 
     if (Math.abs(soul.x - x) < w / 2 + soul.R && invuln <= 0) takeDamage();
   }
 
   function spawnKnife(cx, speed, big) {
-    const w = big ? soul.w * 1.06 : clamp(soul.w * 0.19, 34, 150);
-    const h = big ? soul.h * 0.95 : w * 1.3;
+    // the last one is drawn twice the width of the box, so the blade fills
+    // the whole screen instead of just being stretched across it
+    const w = big ? soul.w * 2.2 : clamp(soul.w * 0.24, 40, 175);
+    const h = w * 1.3;
     const el = document.createElement("img");
     el.className = "dk-knife" + (big ? " giant" : "");
     el.src = "assets/jevil-knife.png";
@@ -2594,13 +2609,15 @@ function makeDelusion(stage, api) {
     const knife = {
       el: el,
       x: cx * soul.w - w / 2,
-      y: -h,
+      // a knife is drawn turned over, so it hangs above its y: the big one
+      // starts with its very tip at the top edge, then the blade slides down
+      y: big ? 0 : -h,
       w: w,
       h: h,
       vy: speed,
       big: !!big,
       // the huge one stops with the floor still clear underneath it
-      stop: big ? soul.h * 0.72 - h : soul.h - h * 0.12,
+      stop: big ? soul.h * 0.78 : soul.h - h * 0.12,
     };
     knives.push(knife);
     return knife;
@@ -2677,8 +2694,9 @@ function makeDelusion(stage, api) {
       knife.el.style.transform =
         "translate(" + knife.x + "px," + knife.y + "px) rotate(180deg)";
 
+      // the sprite sits above its y, so the blade itself is what hurts
       const nx = clamp(soul.x, knife.x, knife.x + knife.w);
-      const ny = clamp(soul.y, knife.y, knife.y + knife.h);
+      const ny = clamp(soul.y, knife.y - knife.h, knife.y);
       const gap = Math.hypot(soul.x - nx, soul.y - ny);
       if (gap < soul.R + 14) near = true;
       if (gap < soul.R && invuln <= 0) takeDamage();

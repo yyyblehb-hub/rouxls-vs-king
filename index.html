@@ -31,6 +31,7 @@
           <button class="opt menu-choice" type="button" data-action="characters">characters</button>
         </div>
         <button class="opt menu-choice" type="button" data-action="gacha">gacha rooms</button>
+        <button class="opt menu-choice" type="button" data-action="achievements">achievements</button>
       </div>
     </div>
     <button class="opt menu-choice menu-leave" type="button" data-action="leave">leave</button>
@@ -85,6 +86,20 @@
       </div>
     </div>
     <button class="opt gacha-back" type="button" data-action="menu" aria-label="back to menu">&#8592;</button>
+  </section>
+
+  <section id="screen-ach" class="screen board ach" aria-label="achievements">
+    <h1 class="title">achievements</h1>
+    <ul class="ach-list" id="ach-list"></ul>
+    <div class="box options wide">
+      <button class="opt sel" type="button" data-action="menu">back to menu</button>
+    </div>
+    <aside class="ach-panel" id="ach-panel" aria-hidden="true">
+      <button class="ach-panel-close" id="ach-panel-close" type="button" aria-label="close">&times;</button>
+      <div class="ach-panel-icon"><img id="ach-panel-img" alt="" draggable="false"></div>
+      <span class="ach-panel-name" id="ach-panel-name"></span>
+      <p class="ach-panel-bio" id="ach-panel-bio"></p>
+    </aside>
   </section>
 
   <section id="screen-select" class="screen board" aria-label="character select">
@@ -244,6 +259,14 @@
   <script src="app.js"></script>
   <script src="souls.js"></script>
   <script src="fight.js"></script>
+<div class="ach-toast" id="ach-toast" aria-live="polite" hidden>
+  <div class="ach-toast-icon"><img id="ach-toast-img" alt="" draggable="false"></div>
+  <div class="ach-toast-text">
+    <span class="ach-toast-top">you got an achievement</span>
+    <span class="ach-toast-name" id="ach-toast-name"></span>
+  </div>
+</div>
+
 <div id="screen-fade" aria-hidden="true"></div>
 
 </body>

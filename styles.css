@@ -1743,11 +1743,15 @@ body {
   background: #000;
 }
 
-/* every piece of furniture goes: only the soul and the box are left */
+/* every piece of furniture goes except the hp bar: it has to drain live */
 #screen-challenge.ch-naked .ch-head,
-#screen-challenge.ch-naked .ch-hud,
 #screen-challenge.ch-naked .ch-note {
   opacity: 0;
+}
+
+#screen-challenge.ch-naked .ch-hud {
+  border-bottom: 2px solid var(--edge);
+  padding-bottom: 4px;
 }
 
 .dk-card {
@@ -1786,7 +1790,7 @@ body {
     #ffffff 55%,
     rgba(255, 255, 255, 0)
   );
-  animation: dk-beam 0.35s ease-out forwards;
+  animation: dk-beam 0.5s ease-out forwards;
   pointer-events: none;
   z-index: 3;
 }
@@ -2772,4 +2776,192 @@ textarea {
   left: 72%;
   bottom: 41%;
   height: 18%;
+}
+
+/* ---------- achievements ---------- */
+
+#screen-ach {
+  gap: clamp(10px, 2vh, 22px);
+}
+
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.4vmin, 14px);
+  width: min(420px, 88vw);
+}
+
+.ach-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vmin, 18px);
+  width: 100%;
+  font: inherit;
+  font-size: clamp(17px, 2.6vmin, 24px);
+  color: var(--ink);
+  background: #000000;
+  border: 3px solid var(--edge);
+  padding: 8px clamp(8px, 1.6vmin, 14px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ach-row:hover,
+.ach-row:focus-visible {
+  border-color: var(--ink);
+}
+
+/* the picture is always a circle */
+.ach-icon {
+  flex: 0 0 auto;
+  width: clamp(46px, 9vmin, 64px);
+  height: clamp(46px, 9vmin, 64px);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background: #000000;
+}
+
+.ach-icon img,
+.ach-toast-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.ach-name {
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* the side tab swipes in from the right edge */
+.ach-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  width: min(86vw, 340px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vmin, 20px);
+  padding: clamp(20px, 4vmin, 34px) clamp(14px, 3vmin, 24px);
+  background: #000000;
+  border-left: 3px solid var(--ink);
+  text-align: center;
+  transform: translateX(102%);
+  transition: transform 0.42s cubic-bezier(0.22, 0.9, 0.3, 1);
+  pointer-events: none;
+}
+
+.ach-panel.is-on {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.ach-panel-close {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--edge);
+  background: #000000;
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ach-panel-icon {
+  width: clamp(96px, 26vmin, 150px);
+  height: clamp(96px, 26vmin, 150px);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  background: #000000;
+}
+
+.ach-panel-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.ach-panel-name {
+  font-size: clamp(22px, 4vmin, 34px);
+  line-height: 1.3;
+}
+
+.ach-panel-bio {
+  margin: 0;
+  color: var(--dim);
+  font-size: clamp(15px, 2.2vmin, 20px);
+  line-height: 1.6;
+}
+
+/* the stripe that swipes up when one is earned */
+.ach-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(92vw, 420px);
+  padding: 8px 12px;
+  background: #000000;
+  border: 3px solid var(--ink);
+  transform: translate(-50%, 170%);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.22, 0.9, 0.3, 1), opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.ach-toast[hidden] {
+  display: none;
+}
+
+.ach-toast.is-on {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+.ach-toast-icon {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background: #000000;
+}
+
+.ach-toast-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.ach-toast-top {
+  color: var(--dim);
+  font-size: clamp(10px, 1.5vmin, 13px);
+}
+
+.ach-toast-name {
+  font-size: clamp(14px, 2.1vmin, 19px);
 }
