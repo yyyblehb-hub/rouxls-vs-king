@@ -28,6 +28,8 @@ const audio = (function () {
     laugh: "assets/laugh.mp3",
     shoot: "assets/shoot.mp3",
     vanish: "assets/vanish.mp3",
+    jevil: "assets/themes/jevil.mp3",
+    spit: "assets/jevil-shot.mp3",
   };
 
   function playPath(el, path) {
@@ -76,10 +78,12 @@ const audio = (function () {
       THEMES.queen,
       THEMES.lancer,
       THEMES.tem,
+      THEMES.jevil,
       THEMES.win,
       THEMES.laugh,
       THEMES.shoot,
       THEMES.vanish,
+      THEMES.spit,
       THEMES.flash,
       THEMES.dig,
       THEMES.box,
@@ -371,6 +375,27 @@ const audio = (function () {
     }
   }
 
+  // jevil's three shots leave his mouth with this one
+  let spitEl = null;
+
+  function spit() {
+    try {
+      const fresh = !spitEl;
+      if (fresh) {
+        spitEl = new Audio();
+        spitEl.volume = 0.8;
+      }
+      spitEl.currentTime = 0;
+      if (fresh) playPath(spitEl, THEMES.spit);
+      else {
+        const played = spitEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
   let laughEl = null;
 
   function laugh() {
@@ -461,6 +486,7 @@ const audio = (function () {
     boxStop: boxStop,
     laugh: laugh,
     shoot: shoot,
+    spit: spit,
     flash: flash,
     stopFlash: stopFlash,
     isUlt: function () {
@@ -926,7 +952,7 @@ function makeDuck(stage, api) {
       soul.flash = 0.7;
       soul.draw();
       if (lost) {
-        fight.tp[api.attacker] = Math.min(MAX_TP, fight.tp[api.attacker] + lost * 2);
+        addTp(api.attacker, lost * 2);
       }
       duck.style.display = "none";
     }
@@ -1946,6 +1972,709 @@ function makeBox(stage, api) {
       stage.removeEventListener("pointerup", onUp);
       stage.removeEventListener("pointercancel", onCancel);
       if (typeof audio !== "undefined" && audio.boxStop) audio.boxStop();
+    },
+  };
+}
+
+/* ============================================================
+   king: chains (10 tp) — four long chains shot across the map
+   ============================================================ */
+
+function makeChainShot(stage, api) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
+
+  const DAMAGE = 4;
+  const chains = [];
+  let hits = 0;
+  let damage = 0;
+  let invuln = 0;
+  let waveCd = 0.45;
+
+  function spawn(lane, dir) {
+    const height = Math.round(clamp(soul.h * 0.13, 14, 34));
+    const width = Math.round(soul.w * 1.25);
+
+    const el = document.createElement("div");
+    el.className = "cs-chain";
+    el.style.width = width + "px";
+    el.style.height = height + "px";
+    el.style.backgroundImage = 'url("assets/chain-link.png")';
+    soul.box.appendChild(el);
+
+    chains.push({
+      el: el,
+      x: dir > 0 ? -width : soul.w,
+      y: soul.h * lane - height / 2,
+      w: width,
+      h: height,
+      dir: dir,
+      speed: soul.w * (2.1 + Math.random() * 0.5),
+    });
+  }
+
+  // four at a time: two lanes each way, a clear gap left between them
+  function spawnWave() {
+    [0.16, 0.42, 0.66, 0.9].forEach(function (lane, i) {
+      spawn(lane, i % 2 === 0 ? 1 : -1);
+    });
+  }
+
+  function gapOf(chain) {
+    const nx = clamp(soul.x, chain.x, chain.x + chain.w);
+    const ny = clamp(soul.y, chain.y, chain.y + chain.h);
+    return Math.hypot(soul.x - nx, soul.y - ny);
+  }
+
+  function tick(delta) {
+    soul.tick(delta);
+    invuln = Math.max(0, invuln - delta);
+    waveCd = Math.max(0, waveCd - delta);
+
+    let near = false;
+
+    for (let i = chains.length - 1; i >= 0; i -= 1) {
+      const chain = chains[i];
+      chain.x += chain.dir * chain.speed * delta;
+      chain.el.style.transform =
+        "translate(" + chain.x + "px," + chain.y + "px)";
+
+      const gap = gapOf(chain);
+      if (gap < soul.R + 18) near = true;
+      if (gap < soul.R && invuln <= 0) {
+        const dealt = soul.hurt(DAMAGE);
+        invuln = 0.75;
+        soul.flash = 0.35;
+        if (dealt > 0) {
+          hits += 1;
+          damage += dealt;
+          addTp(api.attacker, dealt);
+        }
+      }
+
+      const gone = chain.dir > 0 ? chain.x > soul.w : chain.x + chain.w < 0;
+      if (gone) {
+        chain.el.remove();
+        chains.splice(i, 1);
+      }
+    }
+
+    if (!chains.length && waveCd <= 0) {
+      spawnWave();
+      waveCd = 0.85;
+    }
+
+    grazeFeed(delta, near);
+    soul.draw();
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+  };
+}
+
+/* ============================================================
+   jevil: spit (10 tp) — he pops out of a side and fires three
+   ============================================================ */
+
+function makeSpit(stage, api) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
+  const boxEl = soul.box;
+
+  const DAMAGE = 2;
+  const shots = [];
+  let sprite = null;
+  let invuln = 0;
+  let hits = 0;
+  let damage = 0;
+  let cd = 0.5;
+
+  // the box, measured inside the stage, so shots can start outside a wall
+  function area() {
+    const rect = boxEl.getBoundingClientRect();
+    const outer = stage.getBoundingClientRect();
+    return {
+      left: rect.left - outer.left,
+      top: rect.top - outer.top,
+      w: rect.width,
+      h: rect.height,
+    };
+  }
+
+  function spawn() {
+    const box = area();
+    const size = clamp(box.h * 0.52, 92, 320);
+    const left = Math.random() < 0.5;
+
+    const el = document.createElement("img");
+    el.className = "jv-spit";
+    el.src = left ? "assets/jevil-left.png" : "assets/jevil-right.png";
+    el.alt = "";
+    el.draggable = false;
+    el.style.width = size + "px";
+
+    // all the way outside the wall, any height the box allows
+    const x = left ? box.left - size * 0.66 : box.left + box.w - size * 0.34;
+    const y = box.top + Math.random() * Math.max(1, box.h - size * 0.7);
+
+    el.style.transform = "translate(" + x + "px," + y + "px)";
+    stage.appendChild(el);
+
+    sprite = { el: el, x: x, y: y, size: size, left: left, t: 0, fired: false, life: 0 };
+  }
+
+  function fire() {
+    const s = sprite;
+    if (!s) return;
+
+    // the mouth is the edge that points back into the box
+    const mouthX = s.left ? s.x + s.size * 0.86 : s.x + s.size * 0.14;
+    const mouthY = s.y + s.size * 0.5;
+
+    const box = area();
+    const heartX = box.left + soul.x;
+    const heartY = box.top + soul.y;
+    const base = Math.atan2(heartY - mouthY, heartX - mouthX);
+    const speed = Math.max(320, soul.w * 1.7);
+    const wide = clamp(box.w * 0.1, 16, 48);
+
+    [-0.3, 0, 0.3].forEach(function (spread) {
+      const angle = base + spread;
+      const el = document.createElement("img");
+      el.className = "jv-bullet";
+      el.src = "assets/jevil-bullet.png";
+      el.alt = "";
+      el.draggable = false;
+      el.style.width = wide + "px";
+      stage.appendChild(el);
+      shots.push({
+        el: el,
+        x: mouthX,
+        y: mouthY,
+        w: wide,
+        h: wide * 1.15,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        spin: (Math.random() - 0.5) * 420,
+        deg: 0,
+      });
+    });
+
+    if (typeof audio !== "undefined" && audio.spit) audio.spit();
+  }
+
+  function tick(delta) {
+    soul.tick(delta);
+    invuln = Math.max(0, invuln - delta);
+
+    if (!sprite) {
+      cd -= delta;
+      if (cd <= 0) spawn();
+    } else {
+      sprite.t += delta;
+      // half a second of him, then the volley
+      if (!sprite.fired && sprite.t >= 0.5) {
+        sprite.fired = true;
+        fire();
+      }
+      if (sprite.fired) {
+        sprite.life += delta;
+        if (sprite.life > 0.45) {
+          sprite.el.remove();
+          sprite = null;
+          cd = 1.05;
+        }
+      }
+    }
+
+    const box = area();
+    const heartX = box.left + soul.x;
+    const heartY = box.top + soul.y;
+    let near = false;
+
+    for (let i = shots.length - 1; i >= 0; i -= 1) {
+      const shot = shots[i];
+      shot.x += shot.vx * delta;
+      shot.y += shot.vy * delta;
+      shot.deg += shot.spin * delta;
+      shot.el.style.transform =
+        "translate(" +
+        (shot.x - shot.w / 2) +
+        "px," +
+        (shot.y - shot.h / 2) +
+        "px) rotate(" +
+        shot.deg +
+        "deg)";
+
+      const gap = Math.hypot(heartX - shot.x, heartY - shot.y);
+      if (gap < shot.w * 0.45 + soul.R + 18) near = true;
+      if (gap < shot.w * 0.45 + soul.R && invuln <= 0) {
+        const dealt = soul.hurt(DAMAGE);
+        invuln = 0.7;
+        soul.flash = 0.3;
+        if (dealt > 0) {
+          hits += 1;
+          damage += dealt;
+          addTp(api.attacker, dealt);
+        }
+      }
+
+      if (
+        shot.x < -120 ||
+        shot.y < -120 ||
+        shot.x > stage.clientWidth + 120 ||
+        shot.y > stage.clientHeight + 120
+      ) {
+        shot.el.remove();
+        shots.splice(i, 1);
+      }
+    }
+
+    grazeFeed(delta, near);
+    soul.draw();
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+    destroy: function () {
+      if (sprite) sprite.el.remove();
+      shots.forEach(function (shot) {
+        shot.el.remove();
+      });
+    },
+  };
+}
+
+/* ============================================================
+   jevil: carousel (15 tp) — horses, then ducks, on a turning ring
+   ============================================================ */
+
+function makeCarousel(stage, api) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
+
+  const DAMAGE = 2;
+  const HORSES = ["assets/jevil-horse.png", "assets/jevil-horse2.png"];
+  const items = [];
+  let t = 0;
+  let hits = 0;
+  let damage = 0;
+
+  function add(ring, index, total, src, hidden) {
+    const el = document.createElement("img");
+    el.className = "car-item";
+    el.src = src;
+    el.alt = "";
+    el.draggable = false;
+    if (hidden) el.style.display = "none";
+    soul.box.appendChild(el);
+    items.push({
+      el: el,
+      ring: ring,
+      a0: (Math.PI * 2 * index) / total,
+      hidden: !!hidden,
+      cd: 0,
+      x: 0,
+      y: 0,
+      w: 0,
+      h: 0,
+    });
+  }
+
+  // the horses come first; the ducks join the ride halfway through
+  for (let i = 0; i < 8; i += 1) add(0, i, 8, HORSES[i % 2], false);
+  for (let i = 0; i < 6; i += 1) add(1, i, 6, "assets/jevil-duck.png", true);
+
+  // one ring, seen from the side: it swings across and bobs as it turns
+  function place(item) {
+    if (item.hidden) {
+      if (t < 8) return;
+      item.hidden = false;
+      item.el.style.display = "block";
+    }
+
+    const dir = item.ring === 0 ? 1 : -1;
+    const a = item.a0 + t * 1.05 * dir;
+    const depth = Math.cos(a);
+    const scale = 0.55 + 0.45 * ((depth + 1) / 2);
+    const base = clamp(
+      Math.min(soul.w, soul.h) * (item.ring === 0 ? 0.36 : 0.27),
+      34,
+      130
+    );
+    const size = base * scale;
+    const x = soul.w / 2 + Math.sin(a) * soul.w * 0.66 - size / 2;
+    const y =
+      (item.ring === 0 ? soul.h * 0.28 : soul.h * 0.68) +
+      Math.sin(a * 2) * soul.h * 0.09 -
+      size * 0.5;
+
+    item.x = x;
+    item.y = y;
+    item.w = size;
+    item.h = size * 0.68;
+    item.el.style.width = size + "px";
+    item.el.style.zIndex = String(Math.round(scale * 10));
+    item.el.style.opacity = String(0.5 + 0.5 * scale);
+    item.el.style.transform = "translate(" + x + "px," + y + "px)";
+  }
+
+  function tick(delta) {
+    soul.tick(delta);
+    t += delta;
+
+    let near = false;
+
+    items.forEach(function (item) {
+      item.cd = Math.max(0, item.cd - delta);
+      place(item);
+      if (item.hidden) return;
+
+      const nx = clamp(soul.x, item.x, item.x + item.w);
+      const ny = clamp(soul.y, item.y, item.y + item.h);
+      const gap = Math.hypot(soul.x - nx, soul.y - ny);
+      if (gap < soul.R + 16) near = true;
+      if (gap < soul.R && item.cd <= 0) {
+        item.cd = 0.7;
+        const dealt = soul.hurt(DAMAGE);
+        soul.flash = 0.3;
+        if (dealt > 0) {
+          hits += 1;
+          damage += dealt;
+          addTp(api.attacker, dealt);
+        }
+      }
+    });
+
+    grazeFeed(delta, near);
+    soul.draw();
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+  };
+}
+
+/* ============================================================
+   jevil: devilsknife ring (20 tp) — four blades, in and out
+   ============================================================ */
+
+function makeBlades(stage, api) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
+
+  const DAMAGE = 2;
+  const blades = [];
+  let t = 0;
+  let hits = 0;
+  let damage = 0;
+  let invuln = 0;
+
+  for (let i = 0; i < 4; i += 1) {
+    const el = document.createElement("img");
+    el.className = "ring-blade";
+    el.src = "assets/jevil-knife.png";
+    el.alt = "";
+    el.draggable = false;
+    soul.box.appendChild(el);
+    blades.push({ el: el, phase: (Math.PI * 2 * i) / 4, x: 0, y: 0, size: 0 });
+  }
+
+  function tick(delta) {
+    soul.tick(delta);
+    t += delta;
+    invuln = Math.max(0, invuln - delta);
+
+    const cx = soul.w / 2;
+    const cy = soul.h / 2;
+    const span = Math.min(soul.w, soul.h);
+    // the ring squeezes towards the middle, then pulls back apart
+    const radius = span * (0.38 + Math.sin(t * 1.6) * 0.24);
+    const size = clamp(span * 0.24, 34, 116);
+
+    let near = false;
+
+    blades.forEach(function (blade) {
+      const a = t * 2.6 + blade.phase;
+      blade.x = cx + Math.cos(a) * radius;
+      blade.y = cy + Math.sin(a) * radius;
+      blade.size = size;
+      blade.el.style.width = size + "px";
+      blade.el.style.transform =
+        "translate(" +
+        (blade.x - size / 2) +
+        "px," +
+        (blade.y - size / 2) +
+        "px) rotate(" +
+        ((a * 180) / Math.PI + 90 + t * 260) +
+        "deg)";
+
+      const gap = Math.hypot(soul.x - blade.x, soul.y - blade.y);
+      if (gap < size * 0.3 + soul.R + 16) near = true;
+      if (gap < size * 0.3 + soul.R && invuln <= 0) {
+        const dealt = soul.hurt(DAMAGE);
+        invuln = 0.7;
+        soul.flash = 0.3;
+        if (dealt > 0) {
+          hits += 1;
+          damage += dealt;
+          addTp(api.attacker, dealt);
+        }
+      }
+    });
+
+    grazeFeed(delta, near);
+    soul.draw();
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+  };
+}
+
+/* ============================================================
+   jevil: physical delusion (25 tp) — the screen lies, then knives
+   ============================================================ */
+
+function makeDelusion(stage, api) {
+  stage.classList.add("ch-soul", "ch-delusion");
+  const soul = createSoulBox(stage, api);
+  const screen = document.getElementById("screen-challenge");
+  // no hud, no timer, no words: the soul and the battle screen only
+  if (screen) screen.classList.add("ch-naked");
+
+  const DAMAGE = 2;
+  const INTRO = 3.4;
+  const RANDOM_END = 11;
+  const FIXED_END = 15;
+  const TIRED_AT = 16.8;
+  const FIXED = [0.05, 0.95, 0.22, 0.78, 0.5, 0.12, 0.88, 0.34, 0.66];
+
+  const cards = [];
+  const knives = [];
+  const beams = [];
+  let t = 0;
+  let hits = 0;
+  let damage = 0;
+  let invuln = 0;
+  let spawnCd = 0;
+  let fixedAt = -1;
+  let giant = null;
+  let tired = false;
+
+  const sources = [];
+  if (typeof state !== "undefined" && state.picks) {
+    [state.picks.p1, state.picks.p2].forEach(function (id) {
+      const who = CHARACTERS.filter(function (c) {
+        return c.id === id;
+      })[0];
+      if (who) sources.push(who.src);
+    });
+  }
+  ["assets/duck.png", "assets/jevil-duck.png", "assets/jevil-horse.png"].forEach(
+    function (src) {
+      sources.push(src);
+    }
+  );
+
+  for (let i = 0; i < 9; i += 1) {
+    const el = document.createElement("img");
+    el.className = "dk-card";
+    el.src = sources[i % sources.length];
+    el.alt = "";
+    el.draggable = false;
+    soul.box.appendChild(el);
+    cards.push({ el: el, a0: (Math.PI * 2 * i) / 9, turned: false });
+  }
+
+  function takeDamage() {
+    invuln = 0.6;
+    const dealt = soul.hurt(DAMAGE);
+    soul.flash = 0.3;
+    if (dealt > 0) {
+      hits += 1;
+      damage += dealt;
+      addTp(api.attacker, dealt);
+    }
+  }
+
+  function beam(x) {
+    const w = clamp(soul.w * 0.12, 14, 64);
+    const el = document.createElement("div");
+    el.className = "dk-beam";
+    el.style.width = w + "px";
+    el.style.left = x - w / 2 + "px";
+    soul.box.appendChild(el);
+    beams.push({ el: el, life: 0.35 });
+
+    if (Math.abs(soul.x - x) < w / 2 + soul.R && invuln <= 0) takeDamage();
+  }
+
+  function spawnKnife(cx, speed, big) {
+    const w = big ? soul.w * 1.06 : clamp(soul.w * 0.19, 34, 150);
+    const h = big ? soul.h * 0.95 : w * 1.3;
+    const el = document.createElement("img");
+    el.className = "dk-knife" + (big ? " giant" : "");
+    el.src = "assets/jevil-knife.png";
+    el.alt = "";
+    el.draggable = false;
+    el.style.width = w + "px";
+    el.style.height = h + "px";
+    soul.box.appendChild(el);
+
+    const knife = {
+      el: el,
+      x: cx * soul.w - w / 2,
+      y: -h,
+      w: w,
+      h: h,
+      vy: speed,
+      big: !!big,
+      // the huge one stops with the floor still clear underneath it
+      stop: big ? soul.h * 0.72 - h : soul.h - h * 0.12,
+    };
+    knives.push(knife);
+    return knife;
+  }
+
+  function tick(delta) {
+    soul.tick(delta);
+    t += delta;
+    invuln = Math.max(0, invuln - delta);
+
+    // the cards whirl, flip, and turn into the things that came before
+    if (t < INTRO) {
+      const span = Math.min(soul.w, soul.h);
+      cards.forEach(function (card, i) {
+        const a = card.a0 + t * (2.6 + (t / INTRO) * 5);
+        const r = span * (0.44 - (t / INTRO) * 0.12);
+        const size = clamp(span * 0.26, 24, 96);
+        const x = soul.w / 2 + Math.cos(a) * r;
+        const y = soul.h / 2 + Math.sin(a) * r;
+        card.el.style.width = size + "px";
+        card.el.style.transform =
+          "translate(" +
+          (x - size / 2) +
+          "px," +
+          (y - size / 2) +
+          "px) rotate(" +
+          (t * 280 + i * 30) +
+          "deg) scaleX(" +
+          Math.cos(t * 9 + i) +
+          ")";
+        if (!card.turned && t > INTRO - 0.8) {
+          card.turned = true;
+          card.el.src = i % 2 ? "assets/jevil-duck.png" : "assets/jevil-horse.png";
+        }
+        if (t > INTRO - 0.35) card.el.style.opacity = "0";
+      });
+      return;
+    }
+
+    if (cards.length) {
+      cards.forEach(function (card) {
+        card.el.remove();
+      });
+      cards.length = 0;
+    }
+
+    // 0-11s: the barrage, faster and faster, nowhere in particular
+    if (t < RANDOM_END) {
+      spawnCd -= delta;
+      if (spawnCd <= 0) {
+        const p = (t - INTRO) / (RANDOM_END - INTRO);
+        spawnKnife(0.04 + Math.random() * 0.92, soul.h * (0.95 + p * 2.1), false);
+        spawnCd = 0.46 - p * 0.28;
+      }
+    } else if (t < FIXED_END) {
+      // 11-15s: edges inwards, dead centre, then pairs near the sides
+      const step = Math.floor((t - RANDOM_END) / 0.42);
+      if (step >= 0 && step < FIXED.length && step !== fixedAt) {
+        fixedAt = step;
+        spawnKnife(FIXED[step], soul.h * 2.7, false);
+      }
+    } else if (!giant) {
+      // 15-18s: one colossal devilsknife, and room at the floor to breathe
+      giant = spawnKnife(0.5, soul.h * 0.8, true);
+    }
+
+    let near = false;
+
+    for (let i = knives.length - 1; i >= 0; i -= 1) {
+      const knife = knives[i];
+      if (knife.y < knife.stop) {
+        knife.y = Math.min(knife.stop, knife.y + knife.vy * delta);
+      }
+      knife.el.style.transform =
+        "translate(" + knife.x + "px," + knife.y + "px) rotate(180deg)";
+
+      const nx = clamp(soul.x, knife.x, knife.x + knife.w);
+      const ny = clamp(soul.y, knife.y, knife.y + knife.h);
+      const gap = Math.hypot(soul.x - nx, soul.y - ny);
+      if (gap < soul.R + 14) near = true;
+      if (gap < soul.R && invuln <= 0) takeDamage();
+
+      if (!knife.big && knife.y >= knife.stop - 0.6) {
+        beam(knife.x + knife.w / 2);
+        knife.el.remove();
+        knives.splice(i, 1);
+      }
+    }
+
+    for (let i = beams.length - 1; i >= 0; i -= 1) {
+      const pillar = beams[i];
+      pillar.life -= delta;
+      if (pillar.life <= 0) {
+        pillar.el.remove();
+        beams.splice(i, 1);
+      }
+    }
+
+    if (!tired && t >= TIRED_AT) {
+      tired = true;
+      // the knives are spent, and everything about him goes slack
+      fight.tired = true;
+      fight.pacifyFor = otherOf(api.attacker);
+
+      const line = document.createElement("p");
+      line.className = "tired-line";
+      line.innerHTML = "Jevil is <b>TIRED</b>!";
+      stage.appendChild(line);
+    }
+
+    grazeFeed(delta, near);
+    soul.draw();
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+    destroy: function () {
+      if (screen) screen.classList.remove("ch-naked");
+      cards.forEach(function (card) {
+        card.el.remove();
+      });
+      knives.forEach(function (knife) {
+        knife.el.remove();
+      });
+      beams.forEach(function (pillar) {
+        pillar.el.remove();
+      });
     },
   };
 }

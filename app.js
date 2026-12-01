@@ -8,6 +8,7 @@ const CHARACTERS = [
     theme: "lancer",
   },
   { id: "queen", name: "queen", src: "assets/queen.jpg" },
+  { id: "jevil", name: "jevil", src: "assets/jevil.jpg", theme: "jevil" },
 ];
 
 const screens = {
@@ -466,7 +467,7 @@ function themeName(id) {
 
 // the fight uses the players' own soundtracks: one vote, both votes side by
 // side, or "both" meaning each fighter's own theme — never a random third one
-const THEME_IDS = ["rouxls", "king", "lancer", "queen"];
+const THEME_IDS = ["rouxls", "king", "lancer", "queen", "jevil"];
 
 function ownTheme(player) {
   const id = state.picks[player];

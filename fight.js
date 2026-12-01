@@ -101,6 +101,15 @@ const FIGHT_ATTACKS = {
       make: makeGuard,
     },
     {
+      id: "chains",
+      name: "chains",
+      cost: 10,
+      desc: "12s · four long chains at once · 4 hp a chain",
+      duration: 12,
+      kind: "chainshot",
+      make: makeChainShot,
+    },
+    {
       id: "chain15",
       name: "chainmail",
       cost: 15,
@@ -259,6 +268,62 @@ const FIGHT_ATTACKS = {
       make: makeRecruit,
     },
   ],
+  jevil: [
+    {
+      id: "pirouette",
+      name: "pirouette",
+      cost: 10,
+      desc: "act · their next dodge whirls and whirls",
+      duration: 3,
+      act: true,
+      make: makePirouette,
+    },
+    {
+      id: "deal",
+      name: "the devil's deal",
+      cost: 1,
+      desc: "act · +2 tp on every gain, for both of you",
+      duration: 3,
+      act: true,
+      make: makeDeal,
+    },
+    {
+      id: "spit",
+      name: "spit",
+      cost: 10,
+      desc: "14s · he pops out of a side · three shots",
+      duration: 14,
+      kind: "spit",
+      make: makeSpit,
+    },
+    {
+      id: "carousel",
+      name: "carousel",
+      cost: 15,
+      desc: "16s · horses and ducks sweep past · 2 hp",
+      duration: 16,
+      kind: "carousel",
+      make: makeCarousel,
+    },
+    {
+      id: "blades",
+      name: "devilsknife ring",
+      cost: 20,
+      desc: "14s · four blades squeeze in and out · 2 hp",
+      duration: 14,
+      kind: "blades",
+      make: makeBlades,
+    },
+    {
+      id: "delusion",
+      name: "physical delusion",
+      cost: 25,
+      desc: "18s · knife rain · survive and he is tired",
+      duration: 18,
+      kind: "delusion",
+      make: makeDelusion,
+    },
+  ],
 };
 
 const THROW_DEF = {
@@ -324,6 +389,26 @@ function maxHpOf(player) {
   return MAX_HP;
 }
 
+// jevil is a small, nervous thing: his tension stops at twenty five
+function maxTpOf(player) {
+  if (typeof characterOf === "function" && characterOf(player).id === "jevil") {
+    return 25;
+  }
+  return MAX_TP;
+}
+
+// every bit of tp in the game goes through here, so jevil's ceiling and his
+// devil's deal (+2 for both sides) hold everywhere at once
+function addTp(player, amount) {
+  if (!player || !fight || !fight.tp) return;
+  let gain = Number(amount) || 0;
+  if (gain > 0 && fight.devilDeal) gain += 2;
+  fight.tp[player] = Math.max(
+    0,
+    Math.min(maxTpOf(player), fight.tp[player] + gain)
+  );
+}
+
 // five turns, then the rules collect
 function stoneLine(player) {
   if (!(fight.anyone > 0 && fight.anyoneOwner === player)) return "";
@@ -365,7 +450,7 @@ function grazeFeed(delta, near) {
 
   function pay(player) {
     if (!player) return;
-    fight.tp[player] = Math.min(MAX_TP, fight.tp[player] + 1);
+    addTp(player, 1);
   }
 
   if (mode !== "off") pay(challenge.target);
@@ -530,7 +615,7 @@ function startTestAttack(characterId, def) {
   state.picks.p1 = characterId;
   state.picks.p2 = "king";
   fight.hp.p2 = MAX_HP;
-  fight.tp.p1 = MAX_TP;
+  fight.tp.p1 = maxTpOf("p1");
   openChallenge(def, "p1", "p2");
 }
 
@@ -544,6 +629,10 @@ function startFight(theme) {
   fight.taunt = false;
   fight.guard = 0;
   fight.lock = null;
+  fight.tired = false;
+  fight.pacifyFor = null;
+  fight.whirl = null;
+  fight.devilDeal = false;
   fight.shield = null;
   fight.anyone = 0;
   fight.ally = null;
@@ -575,8 +664,9 @@ function paintFighter(prefix, player) {
   const hpMax = maxHpOf(player);
   card.querySelector(".hpnum").textContent = fight.hp[player] + "/" + hpMax;
   card.querySelector(".meter.hp i").style.width = (fight.hp[player] / hpMax) * 100 + "%";
-  card.querySelector(".tpnum").textContent = fight.tp[player] + "/" + MAX_TP + " tp";
-  card.querySelector(".meter.tp i").style.width = (fight.tp[player] / MAX_TP) * 100 + "%";
+  const tpMax = maxTpOf(player);
+  card.querySelector(".tpnum").textContent = fight.tp[player] + "/" + tpMax + " tp";
+  card.querySelector(".meter.tp i").style.width = (fight.tp[player] / tpMax) * 100 + "%";
 
   const allyCard = card.querySelector(".ally-card");
   if (allyCard) {
@@ -645,11 +735,14 @@ function renderFight() {
     " — choose an attack (" +
     fight.tp[attacker] +
     "/" +
-    MAX_TP +
+    maxTpOf(attacker) +
     " tp)" +
     stoneLine(attacker);
 
   let defs = FIGHT_ATTACKS[actor.id] || [];
+  // against jevil his enemy carries a quiet little act from the first turn,
+  // and it stays locked until the knives are done with
+  if (fight.pacifyFor === attacker) defs = defs.concat([pacifyDef()]);
   if (fight.anyone > 0 && fight.anyoneOwner === attacker) {
     // true power of the rules: every attack in the game is on his list
     const seen = {};
@@ -665,7 +758,9 @@ function renderFight() {
 
   defs.forEach(function (def, index) {
     const price = attackCost(def);
-    const locked = lockedOut(attacker) && !def.act;
+    const locked =
+      (lockedOut(attacker) && !def.act) ||
+      (def.id === "pacify" && !fight.tired);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "opt attack" + (index === 0 ? " sel" : "");
@@ -760,6 +855,13 @@ function startAttack(def) {
     setTimeout(renderFight, 1400);
     return;
   }
+  if (def.id === "pacify" && !fight.tired) {
+    const sorry = document.getElementById("attack-for");
+    sorry.textContent = "* he is not tired yet.";
+    setTimeout(renderFight, 1400);
+    return;
+  }
+
   const price = attackCost(def);
   if (fight.tp[attacker] < price) {
     const line = document.getElementById("attack-for");
@@ -786,6 +888,9 @@ function startAttack(def) {
       who: def.who || "",
       attacker: attacker,
       target: target,
+      // the tp that was just spent, or the other screen puts its stale copy back
+      tp: { p1: fight.tp.p1, p2: fight.tp.p2 },
+      whirl: fight.whirl || null,
     });
     openSpectate(def, attacker, target);
     return;
@@ -817,6 +922,16 @@ function openSpectate(def, attacker, target) {
 }
 
 function clearSpectate() {
+  // the watcher's copy is scenery and it is torn down for real: an attack that
+  // ended early on the other phone would otherwise leave its loop running, and
+  // that loop used to finish whatever attack came next (the queen's turn)
+  const challenge = state.mini;
+  if (challenge) {
+    challenge.over = true;
+    cancelAnimationFrame(challenge.raf);
+    if (challenge.ctrl && challenge.ctrl.destroy) challenge.ctrl.destroy();
+    state.mini = null;
+  }
   state.spectate = null;
   document.getElementById("ch-continue").hidden = false;
   screens.challenge.classList.remove("spectating");
@@ -837,6 +952,15 @@ function swirlZoom(target, done) {
 }
 
 function openChallenge(def, attacker, target, maker, mirror) {
+  // one attack on screen at a time: whatever was still running ends here
+  const stale = state.mini;
+  if (stale) {
+    stale.over = true;
+    cancelAnimationFrame(stale.raf);
+    if (stale.ctrl && stale.ctrl.destroy) stale.ctrl.destroy();
+    state.mini = null;
+  }
+
   const stage = document.getElementById("ch-stage");
   stage.className = "ch-stage";
   stage.innerHTML = "";
@@ -857,6 +981,12 @@ function openChallenge(def, attacker, target, maker, mirror) {
   };
 
   state.mini = challenge;
+
+  // pirouette: the marked side's next dodge whirls the whole screen around
+  if (!def.act && fight.whirl && fight.whirl === target) {
+    stage.classList.add("ch-whirl");
+    fight.whirl = null;
+  }
 
   document.getElementById("ch-who").textContent =
     def.who ||
@@ -890,7 +1020,7 @@ function openChallenge(def, attacker, target, maker, mirror) {
         return challenge.over;
       },
       end: function (result) {
-        endChallenge(result);
+        endChallenge(result, challenge);
       },
       attacker: attacker,
       target: target,
@@ -901,7 +1031,9 @@ function openChallenge(def, attacker, target, maker, mirror) {
     });
 
     challenge.last = performance.now();
-    challenge.raf = requestAnimationFrame(tickChallenge);
+    challenge.raf = requestAnimationFrame(function (stamp) {
+      tickChallenge(stamp, challenge);
+    });
   });
 }
 
@@ -928,16 +1060,19 @@ function paintChallengeHud() {
 
   // the bar on top belongs to whoever is being attacked: pain and grazes
   // pay them tp, so it climbs while they dodge
-  const tp = Math.min(MAX_TP, fight.tp[target]);
+  const tpMax = maxTpOf(target);
+  const tp = Math.min(tpMax, fight.tp[target]);
   document.getElementById("hud-tp-label").textContent = characterOf(target).name;
-  document.getElementById("hud-tp-num").textContent = tp + "/" + MAX_TP + " tp";
+  document.getElementById("hud-tp-num").textContent = tp + "/" + tpMax + " tp";
   document.getElementById("hud-tp-fill").style.width =
-    Math.round((tp / MAX_TP) * 100) + "%";
+    Math.round((tp / tpMax) * 100) + "%";
 }
 
-function tickChallenge(timestamp) {
+function tickChallenge(timestamp, mine) {
   const challenge = state.mini;
   if (!challenge || challenge.over) return;
+  // this loop belongs to an attack that is no longer the one on screen
+  if (mine && mine !== challenge) return;
 
   const delta = Math.min(0.05, (timestamp - challenge.last) / 1000);
   challenge.last = timestamp;
@@ -956,11 +1091,12 @@ function tickChallenge(timestamp) {
   // tp moves during a challenge (pain pays, grazes pay, timed attacks accrue),
   // so the readout is rebuilt from the live total every frame
   const rate = challenge.def.rate || 0;
+  const tpMax = maxTpOf(challenge.attacker);
   const live = Math.min(
-    MAX_TP,
+    tpMax,
     fight.tp[challenge.attacker] + Math.floor(challenge.elapsed * rate)
   );
-  const text = live + "/" + MAX_TP + " tp";
+  const text = live + "/" + tpMax + " tp";
   if (text !== challenge.shown) {
     challenge.shown = text;
     document.getElementById("ch-tp").textContent = text;
@@ -987,16 +1123,20 @@ function tickChallenge(timestamp) {
   paintChallengeHud();
 
   if (challenge.left <= 0) {
-    endChallenge({ win: false });
+    endChallenge({ win: false }, challenge);
     return;
   }
 
-  challenge.raf = requestAnimationFrame(tickChallenge);
+  challenge.raf = requestAnimationFrame(function (stamp) {
+    tickChallenge(stamp, challenge);
+  });
 }
 
-function endChallenge(result) {
+function endChallenge(result, mine) {
   const challenge = state.mini;
   if (!challenge || challenge.over) return;
+  // a leftover timer never resolves the attack that replaced it
+  if (mine && mine !== challenge) return;
 
   challenge.over = true;
   cancelAnimationFrame(challenge.raf);
@@ -1045,14 +1185,26 @@ function endChallenge(result) {
         ? challenge.ctrl.report()
         : { hits: 0, damage: 0 };
     line = "bullets " + info.hits + " · -" + info.damage + " hp";
+  } else if (
+    def.kind === "chainshot" ||
+    def.kind === "spit" ||
+    def.kind === "carousel" ||
+    def.kind === "blades" ||
+    def.kind === "delusion"
+  ) {
+    const info =
+      challenge.ctrl && challenge.ctrl.report
+        ? challenge.ctrl.report()
+        : { hits: 0, damage: 0 };
+    line = def.name + " · " + info.hits + " hits · -" + info.damage + " hp";
   } else if (def.kind === "box") {
     const info =
       challenge.ctrl && challenge.ctrl.report ? challenge.ctrl.report() : {};
     if (info.winner === "you") {
-      fight.tp[challenge.target] = Math.min(MAX_TP, fight.tp[challenge.target] + 10);
+      addTp(challenge.target, 10);
       line = "bout · " + characterOf(challenge.target).name + " · +10 tp";
     } else if (info.winner === "her") {
-      fight.tp[challenge.attacker] = Math.min(MAX_TP, fight.tp[challenge.attacker] + 10);
+      addTp(challenge.attacker, 10);
       line = "bout · " + actor + " · +10 tp";
     } else {
       line = "bout · 0-0";
@@ -1076,9 +1228,12 @@ function endChallenge(result) {
     line = "seal · +" + gained + " tp";
   }
 
-  fight.tp[attacker] = Math.min(MAX_TP, fight.tp[attacker] + gained);
+  // the watcher's copy is scenery: the dodger's screen owns the numbers
+  if (!challenge.mirror) {
+    addTp(attacker, gained);
+  }
 
-  if (NET.online && !state.spectate) {
+  if (NET.online && !state.spectate && !challenge.mirror) {
     NET.send(
       "result",
       netSnapshot({ line: line })
@@ -1089,8 +1244,12 @@ function endChallenge(result) {
   document.getElementById("ch-result").hidden = true;
   document.getElementById("ch-note").textContent = "";
   document.getElementById("ch-tp").textContent =
-    fight.tp[attacker] + "/" + MAX_TP + " tp";
-  setTimeout(closeChallenge, 300);
+    fight.tp[attacker] + "/" + maxTpOf(attacker) + " tp";
+  // settle this exact challenge: if the other side already threw the next
+  // attack, the new one must not be torn down by this old timer
+  setTimeout(function () {
+    closeChallenge(challenge);
+  }, 300);
 }
 
 function netSnapshot(extra) {
@@ -1106,6 +1265,10 @@ function netSnapshot(extra) {
     recruitUses: fight.recruitUses,
     anyone: fight.anyone,
     anyoneOwner: fight.anyoneOwner,
+    tired: !!fight.tired,
+    pacifyFor: fight.pacifyFor || null,
+    whirl: fight.whirl || null,
+    devilDeal: !!fight.devilDeal,
   };
   return Object.assign(snap, extra || {});
 }
@@ -1124,11 +1287,17 @@ function applyNet(message) {
   if (message.ally !== undefined) fight.ally = message.ally;
   if (message.throws !== undefined) fight.throws = message.throws;
   if (message.recruitUses !== undefined) fight.recruitUses = message.recruitUses;
+  if (message.tired !== undefined) fight.tired = !!message.tired;
+  if (message.pacifyFor !== undefined) fight.pacifyFor = message.pacifyFor;
+  if (message.whirl !== undefined) fight.whirl = message.whirl;
+  if (message.devilDeal !== undefined) fight.devilDeal = !!message.devilDeal;
 }
 
-function closeChallenge() {
+function closeChallenge(settleFor) {
   const challenge = state.mini;
   if (!challenge) return;
+  // a late settle never closes the challenge that replaced it
+  if (settleFor && challenge !== settleFor) return;
   cancelAnimationFrame(challenge.raf);
   if (challenge.ctrl && challenge.ctrl.destroy) challenge.ctrl.destroy();
 
@@ -1214,6 +1383,12 @@ function findAttack(ownerSlot, id) {
 
 NET.on("challenge", function (message) {
   if (!message.target || !message.attacker) return;
+  // the tp the attacker just spent belongs on this screen too, or its copy
+  // of the bar is a moment older and the next snapshot undoes the spend
+  if (message.tp && typeof message.tp.p1 === "number") {
+    fight.tp = { p1: message.tp.p1, p2: message.tp.p2 };
+  }
+  if (message.whirl !== undefined) fight.whirl = message.whirl;
   if (message.target === NET.mine()) {
     const def = findAttack(message.attacker, message.id);
     if (!def) return;
@@ -1594,7 +1769,7 @@ function makeMechanic(stage, api) {
     if (!target || !attacker) return;
     if (fight.tp[target] <= 0) return;
     fight.tp[target] -= 1;
-    fight.tp[attacker] = Math.min(MAX_TP, fight.tp[attacker] + 2);
+    addTp(attacker, 2);
     const tpEl = document.getElementById("ch-tp");
     if (tpEl) tpEl.textContent = fight.tp[attacker] + "/" + MAX_TP + " tp";
     if (typeof paintChallengeHud === "function") paintChallengeHud();
@@ -1632,6 +1807,117 @@ function makeGuard(stage, api) {
   const stop = window.setTimeout(function () {
     api.end({});
   }, 2000);
+
+  return {
+    destroy: function () {
+      clearTimeout(stop);
+    },
+  };
+}
+
+/* ---------- jevil: pirouette (10 tp, one turn) ---------- */
+
+function makePirouette(stage, api) {
+  stage.classList.add("ch-taunt");
+  // a promise: the next battle box aimed at them comes spinning
+  fight.whirl = api.target;
+
+  const line = document.createElement("div");
+  line.className = "taunt-line";
+  line.textContent = "pirouette.";
+  const tail = document.createElement("div");
+  tail.className = "taunt-tail";
+  tail.textContent = "their next dodge whirls and whirls";
+  stage.appendChild(line);
+  stage.appendChild(tail);
+
+  const noteEl = document.getElementById("ch-note");
+  if (noteEl) noteEl.textContent = "";
+
+  const stop = window.setTimeout(function () {
+    api.end({});
+  }, 2000);
+
+  return {
+    destroy: function () {
+      clearTimeout(stop);
+    },
+  };
+}
+
+/* ---------- jevil: the devil's deal (1 tp, rest of the fight) ---------- */
+
+function makeDeal(stage, api) {
+  stage.classList.add("ch-taunt");
+  // both sides collect two more every time either side earns anything
+  fight.devilDeal = true;
+
+  const line = document.createElement("div");
+  line.className = "taunt-line";
+  line.textContent = "the devil's deal.";
+  const tail = document.createElement("div");
+  tail.className = "taunt-tail";
+  tail.textContent = "two more tp for both of you, every time";
+  stage.appendChild(line);
+  stage.appendChild(tail);
+
+  const noteEl = document.getElementById("ch-note");
+  if (noteEl) noteEl.textContent = "";
+
+  const stop = window.setTimeout(function () {
+    api.end({});
+  }, 2000);
+
+  return {
+    destroy: function () {
+      clearTimeout(stop);
+    },
+  };
+}
+
+/* ---------- pacify: the act his enemy holds from the first turn ---------- */
+
+function pacifyDef() {
+  return {
+    id: "pacify",
+    name: "pacify",
+    cost: 0,
+    desc: fight.tired ? "act · he is tired" : "act · locked until he is tired",
+    duration: 3,
+    act: true,
+    localOnly: true,
+    make: makePacify,
+  };
+}
+
+function makePacify(stage, api) {
+  stage.classList.add("ch-taunt");
+
+  if (!fight.tired) {
+    api.end({});
+    return {};
+  }
+
+  const line = document.createElement("div");
+  line.className = "taunt-line";
+  line.textContent = "pacify.";
+  const tail = document.createElement("div");
+  tail.className = "taunt-tail";
+  tail.textContent = "jevil is tired. it is over.";
+  stage.appendChild(line);
+  stage.appendChild(tail);
+
+  const stop = window.setTimeout(function () {
+    const jevilSide =
+      state.picks.p1 === "jevil"
+        ? "p1"
+        : state.picks.p2 === "jevil"
+          ? "p2"
+          : null;
+    if (jevilSide) fight.hp[jevilSide] = 0;
+    if (typeof clearSpectate === "function") clearSpectate();
+    knockOut();
+  }, 1500);
 
   return {
     destroy: function () {
@@ -2261,7 +2547,7 @@ function makeChainmail(stage, api, options) {
     hits += 1;
     damage += dealt;
     // pain pays: every point taken hands tp to whoever threw the attack
-    fight.tp[api.attacker] = Math.min(MAX_TP, fight.tp[api.attacker] + dealt);
+    addTp(api.attacker, dealt);
   }
 
   function spawnRing() {

@@ -1669,6 +1669,166 @@ body {
   background-color: transparent;
 }
 
+/* ---------- king: chains ---------- */
+
+.cs-chain {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-image: url("assets/chain-link.png");
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.85));
+}
+
+/* ---------- jevil: spit ---------- */
+
+.jv-spit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.9));
+  z-index: 4;
+}
+
+.jv-bullet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ---------- jevil: carousel and the blade ring ---------- */
+
+.car-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.ring-blade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 0 6px rgba(130, 90, 255, 0.75));
+}
+
+/* ---------- jevil: physical delusion ---------- */
+
+.ch-delusion {
+  background-color: #000;
+}
+
+.ch-delusion .sb-box {
+  border-color: #2a2438;
+  background: #000;
+}
+
+/* every piece of furniture goes: only the soul and the box are left */
+#screen-challenge.ch-naked .ch-head,
+#screen-challenge.ch-naked .ch-hud,
+#screen-challenge.ch-naked .ch-note {
+  opacity: 0;
+}
+
+.dk-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  transition: opacity 0.3s linear;
+}
+
+.dk-knife {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 0%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 0 8px rgba(120, 90, 255, 0.8));
+}
+
+.dk-knife.giant {
+  z-index: 5;
+  filter: drop-shadow(0 0 22px rgba(150, 120, 255, 0.95));
+}
+
+.dk-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0),
+    #ffffff 45%,
+    #ffffff 55%,
+    rgba(255, 255, 255, 0)
+  );
+  animation: dk-beam 0.35s ease-out forwards;
+  pointer-events: none;
+  z-index: 3;
+}
+
+@keyframes dk-beam {
+  from {
+    opacity: 1;
+    transform: scaleX(0.35);
+  }
+  to {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+.tired-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  margin: 0;
+  text-align: center;
+  color: #ffffff;
+  font-size: clamp(18px, 4vmin, 42px);
+  text-shadow: 0 0 12px #000;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.tired-line b {
+  color: #3fa9f5;
+}
+
+/* pirouette: the marked side's next dodge whirls, very hard */
+.ch-stage.ch-whirl {
+  animation: ch-whirl 0.9s linear infinite;
+}
+
+@keyframes ch-whirl {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .sb-box {
   position: absolute;
   border: 3px solid #5b648f;
