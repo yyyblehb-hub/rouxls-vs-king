@@ -2,23 +2,19 @@ const CHARACTERS = [
   { id: "rouxls", name: "rouxls kaard", src: "assets/rouxls.jpg" },
   { id: "king", name: "king", src: "assets/king.jpg" },
   {
-    id: "kround",
-    name: "k round",
-    src: "assets/kround.jpg",
-    theme: "kround",
-  },
-  {
     id: "lancer",
     name: "lancer",
     src: "assets/lancer.jpg",
     theme: "lancer",
   },
+  { id: "queen", name: "queen", src: "assets/queen.jpg" },
 ];
 
 const screens = {
   boot: document.getElementById("screen-boot"),
   menu: document.getElementById("screen-menu"),
   create: document.getElementById("screen-create"),
+  chars: document.getElementById("screen-chars"),
   select: document.getElementById("screen-select"),
   ready: document.getElementById("screen-ready"),
   fight: document.getElementById("screen-fight"),
@@ -33,6 +29,7 @@ const state = {
   choosing: "p1",
   typing: 0,
   themeVote: { p1: null, p2: null },
+  graze: "on",
   fightTheme: null,
   ko: false,
   room: null,
@@ -53,6 +50,46 @@ function go(name) {
   enter(name);
   if (name === "menu") requestAnimationFrame(paintMenuMore);
 }
+
+/* ---------- win tally ---------- */
+
+function readWins() {
+  try {
+    const raw = window.localStorage.getItem("uwu-wins");
+    const saved = raw ? JSON.parse(raw) : null;
+    if (saved && typeof saved.p1 === "number" && typeof saved.p2 === "number") {
+      return saved;
+    }
+  } catch (error) {
+    /* no storage here, start from nothing */
+  }
+  return { p1: 0, p2: 0 };
+}
+
+function saveWins(wins) {
+  try {
+    window.localStorage.setItem("uwu-wins", JSON.stringify(wins));
+  } catch (error) {
+    /* the tally just will not stick */
+  }
+}
+
+function paintWinCount() {
+  const el = document.getElementById("win-count");
+  if (!el) return;
+  const wins = readWins();
+  el.textContent = "wins · p1 " + wins.p1 + " — p2 " + wins.p2;
+}
+
+function addWin(player) {
+  const wins = readWins();
+  if (player === "p2") wins.p2 += 1;
+  else wins.p1 += 1;
+  saveWins(wins);
+  paintWinCount();
+}
+
+paintWinCount();
 
 /* thick down arrow: only shows while the menu has options below the fold */
 const menuMore = document.getElementById("menu-more");
@@ -76,6 +113,7 @@ if (menuMore && menuScreen) {
 
 function enter(name) {
   if (name === "menu") {
+    paintWinCount();
     selectOption("menu", 0);
     typeLine(document.getElementById("menu-line"), "* The sunset... It's breathtaking, isn't it?");
     const shop = document.getElementById("shop-video");
@@ -89,6 +127,7 @@ function enter(name) {
     selectOption("create", 0);
     renderLobby();
   }
+  if (name === "chars") renderChars();
   if (name === "select") {
     state.picks = { p1: null, p2: null };
     state.choosing = NET.online ? NET.mine() : "p1";
@@ -161,7 +200,7 @@ function renderLobby() {
 
   slot.classList.toggle("joined", state.p2InLobby);
   slot.classList.toggle("empty", !state.p2InLobby);
-  label.textContent = state.p2InLobby ? "p2 — joined" : "p2 — waiting for the code";
+  label.textContent = state.p2InLobby ? "p2 — joined" : "p2 — not in lobby";
 
   if (code) {
     if (state.room) code.textContent = state.room;
@@ -171,6 +210,7 @@ function renderLobby() {
 
 async function createRoom() {
   go("create");
+  renderGraze();
   state.room = null;
   renderLobby();
   try {
@@ -225,7 +265,6 @@ function openTestRoom() {
   state.fightTheme = "alt";
   fight.hp = { p1: MAX_HP, p2: MAX_HP };
   fight.tp = { p1: MAX_TP, p2: MAX_TP };
-  fight.kround = null;
   go("fight");
 }
 
@@ -308,6 +347,31 @@ function renderSelect() {
   });
 
   updateCards("p1-card", "p2-card");
+}
+
+function renderChars() {
+  const roster = document.getElementById("char-roster");
+  if (!roster) return;
+  roster.innerHTML = "";
+
+  CHARACTERS.forEach(function (character) {
+    const unlocked = !character.locked;
+    const card = document.createElement("div");
+    card.className = "rchar plain" + (unlocked ? "" : " is-locked");
+    card.appendChild(portrait(character));
+
+    const name = document.createElement("span");
+    name.className = "cname";
+    name.textContent = character.name;
+    card.appendChild(name);
+
+    const status = document.createElement("span");
+    status.className = "cstate";
+    status.textContent = unlocked ? "unlocked" : "locked";
+    card.appendChild(status);
+
+    roster.appendChild(card);
+  });
 }
 
 function updateCards(firstId, secondId) {
@@ -403,7 +467,7 @@ function voteOutcome() {
 function resolveTheme() {
   const outcome = voteOutcome();
   if (outcome === "draw") {
-    const themes = ["rouxls", "king", "kround", "lancer"];
+    const themes = ["rouxls", "king", "lancer"];
     return themes[Math.floor(Math.random() * themes.length)];
   }
   if (outcome === "none") return "alt";
@@ -440,6 +504,32 @@ document.querySelectorAll("#theme-vote .vopt").forEach(function (button) {
   });
 });
 
+/* ---------- grazing (lobby rule) ---------- */
+
+const GRAZE_TEXT = {
+  on: "graze: on — both sides earn tp",
+  b: "graze: b — only the grazer earns tp",
+  off: "graze: off — nobody earns tp",
+};
+
+function renderGraze() {
+  document.querySelectorAll("#graze-pick .gopt").forEach(function (button) {
+    button.classList.toggle("gsel", state.graze === button.dataset.graze);
+  });
+  const line = document.getElementById("graze-now");
+  if (line) line.textContent = GRAZE_TEXT[state.graze] || GRAZE_TEXT.on;
+}
+
+document.querySelectorAll("#graze-pick .gopt").forEach(function (button) {
+  button.addEventListener("click", function () {
+    state.graze = button.dataset.graze || "on";
+    if (NET.online) NET.send("graze", { mode: state.graze });
+    renderGraze();
+  });
+});
+
+renderGraze();
+
 /* ---------- online wiring ---------- */
 
 NET.on("peer", function (message) {
@@ -465,6 +555,13 @@ NET.on("pick", function (message) {
     renderReady();
     renderThemeVote();
   }
+});
+
+NET.on("graze", function (message) {
+  const mode = message.mode;
+  if (mode !== "on" && mode !== "b" && mode !== "off") return;
+  state.graze = mode;
+  renderGraze();
 });
 
 NET.on("vote", function (message) {
@@ -574,6 +671,11 @@ function act(action) {
       state.room = null;
     }
     go("menu");
+  }
+  if (action === "characters") go("chars");
+  if (action === "gacha") {
+    typeLine(codeLine(), "* coming soon");
+    return;
   }
   if (action === "start") go("select");
   if (action === "fight") {

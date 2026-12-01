@@ -1,21 +1,118 @@
 /* ============================================================
-   souls — battle box, rouxls' soul attacks, k round
+   souls — battle box, rouxls' soul attacks
    loaded before fight.js; shared globals resolve when called
    ============================================================ */
 
 /* ---------- sound ---------- */
 
 const audio = (function () {
-  // Themes live outside the site bundle (10 MiB deploy cap) and stream on demand.
-  const AUDIO_BASE = "https://rouxls-vs-king.onrender.com";
+  // Every track lives in the pocket dimension, outside the site bundle (10 MiB
+  // deploy cap). When a host fills up, add the next one to this list and upload
+  // the same paths there; playback falls through to it if a file is missing.
+  const AUDIO_HOSTS = [
+    "https://rouxls-vs-king.onrender.com",
+    "https://raw.githubusercontent.com/yyyblehb-hub/rouxls-vs-king/main",
+  ];
   const THEMES = {
-    menu: AUDIO_BASE + "/assets/themes/menu.mp3",
-    rouxls: AUDIO_BASE + "/assets/themes/rouxls.mp3",
-    king: AUDIO_BASE + "/assets/themes/king.mp3",
-    kround: AUDIO_BASE + "/assets/themes/kround.mp3",
+    menu: "assets/themes/menu.mp3",
+    rouxls: "assets/themes/rouxls.mp3",
+    king: "assets/themes/king.mp3",
     lancer: "assets/themes/lancer.mp3",
     tem: "assets/themes/tem.mp3",
+    win: "assets/win.mp3",
+    dig: "assets/dig.mp3",
+    ult: "assets/ult.mp3",
+    flash: "assets/flash.mp3",
+    box: "assets/box.mp3",
+    laugh: "assets/laugh.mp3",
+    shoot: "assets/shoot.mp3",
+    vanish: "assets/vanish.mp3",
   };
+
+  function playPath(el, path) {
+    let host = 0;
+    el.src = AUDIO_HOSTS[host] + "/" + path;
+    el.onerror = function () {
+      if (host >= AUDIO_HOSTS.length - 1) return;
+      host += 1;
+      el.src = AUDIO_HOSTS[host] + "/" + path;
+      const again = el.play();
+      if (again && again.catch) again.catch(function () {});
+    };
+    const played = el.play();
+    if (played && played.catch) played.catch(function () {});
+  }
+
+  // every track is a network hop away, so a src swap used to wait for the file
+  // before a single note played: fetch each one once up front and the cache
+  // serves every switch after that
+  const warmed = {};
+
+  function prefetch(path) {
+    if (warmed[path]) return;
+    warmed[path] = true;
+    try {
+      const el = new Audio();
+      el.preload = "auto";
+      el.muted = true;
+      el.volume = 0;
+      el.src = AUDIO_HOSTS[0] + "/" + path;
+      el.load();
+    } catch (error) {
+      /* nothing to warm, the real play will try again */
+    }
+  }
+
+  let warmedUp = false;
+
+  function warm() {
+    if (warmedUp) return;
+    warmedUp = true;
+    const order = [
+      THEMES.menu,
+      THEMES.rouxls,
+      THEMES.king,
+      THEMES.lancer,
+      THEMES.tem,
+      THEMES.win,
+      THEMES.laugh,
+      THEMES.shoot,
+      THEMES.vanish,
+      THEMES.flash,
+      THEMES.dig,
+      THEMES.box,
+      THEMES.ult,
+    ];
+    order.forEach(function (path, i) {
+      window.setTimeout(function () {
+        prefetch(path);
+      }, 500 + i * 200);
+    });
+  }
+
+  function startNow() {
+    ensure();
+    const el = element();
+    if (!silent && queue.length && el.paused) startCurrent();
+  }
+
+  // nothing can make a sound before the first tap, so the tap itself is the
+  // starting gun: unlock, warm the pocket dimension and start the music that
+  // screen already asked for — no second press, no wait
+  function firstTap() {
+    document.removeEventListener("pointerdown", firstTap, true);
+    document.removeEventListener("touchstart", firstTap, true);
+    document.removeEventListener("keydown", firstTap, true);
+    startNow();
+    warm();
+  }
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("pointerdown", firstTap, true);
+    document.addEventListener("touchstart", firstTap, true);
+    document.addEventListener("keydown", firstTap, true);
+    window.setTimeout(warm, 400);
+  }
 
   let ctx = null;
   let track = null;
@@ -23,7 +120,9 @@ const audio = (function () {
   let queue = [];
   let index = 0;
   let silent = false;
-  let winTimer = 0;
+  let ultMode = false;
+  let boxMode = false;
+  let jingleEl = null;
   let vanishEl = null;
 
   function ensure() {
@@ -56,20 +155,21 @@ const audio = (function () {
 
   function startCurrent() {
     const el = element();
-    el.src = queue[index];
     el.loop = queue.length === 1;
-    const played = el.play();
-    if (played && played.catch) played.catch(function () {});
+    playPath(el, queue[index]);
   }
 
   function set(kind, tracks) {
     const el = element();
     if (mode === kind && !el.paused) return;
 
-    // a pending victory clip must not pause the new track when its 5s run out
-    if (winTimer) {
-      clearTimeout(winTimer);
-      winTimer = 0;
+    // the ultimate and the bout own the soundtrack while they run
+    if (ultMode || boxMode) {
+      queue = tracks.slice();
+      index = 0;
+      mode = kind;
+      el.pause();
+      return;
     }
 
     queue = tracks.slice();
@@ -82,6 +182,11 @@ const audio = (function () {
   }
 
   function menu() {
+    if (ultMode) stopUlt();
+    if (boxMode) {
+      boxMode = false;
+      if (boxEl) boxEl.pause();
+    }
     set("menu", [THEMES.menu]);
   }
 
@@ -96,58 +201,29 @@ const audio = (function () {
       set("fight:alt", [
         THEMES.rouxls,
         THEMES.king,
-        THEMES.kround,
         THEMES.lancer,
       ]);
   }
 
-  function winSound() {
-    const ac = ensure();
-    if (!ac) return;
-
-    [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, step) {
-      const at = ac.currentTime + step * 0.14;
-      const osc = ac.createOscillator();
-      osc.type = "square";
-      osc.frequency.value = freq;
-      const gain = ac.createGain();
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.linearRampToValueAtTime(0.16, at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
-      osc.connect(gain);
-      gain.connect(ac.destination);
-      osc.start(at);
-      osc.stop(at + 0.55);
-    });
-  }
-
-  function win(theme) {
-    const el = element();
-    if (winTimer) {
-      clearTimeout(winTimer);
-      winTimer = 0;
+  function winJingle() {
+    try {
+      const fresh = !jingleEl;
+      if (fresh) {
+        jingleEl = new Audio();
+        jingleEl.volume = 0.7;
+      }
+      jingleEl.currentTime = 0;
+      if (fresh) playPath(jingleEl, THEMES.win);
+      else {
+        const played = jingleEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
     }
-    queue = [];
-    mode = null;
-    el.pause();
-    el.loop = true;
-    el.src = THEMES[theme] || THEMES.rouxls;
-    const played = el.play();
-    if (played && played.catch) played.catch(function () {});
-
-    winTimer = setTimeout(function () {
-      winTimer = 0;
-      el.pause();
-      el.loop = false;
-      el.currentTime = 0;
-    }, 5000);
   }
 
   function stopMusic() {
-    if (winTimer) {
-      clearTimeout(winTimer);
-      winTimer = 0;
-    }
     queue = [];
     mode = null;
     if (track) {
@@ -167,13 +243,194 @@ const audio = (function () {
 
   function vanish() {
     try {
-      if (!vanishEl) {
-        vanishEl = new Audio("assets/vanish.mp3");
+      const fresh = !vanishEl;
+      if (fresh) {
+        vanishEl = new Audio();
         vanishEl.volume = 0.6;
       }
       vanishEl.currentTime = 0;
-      const played = vanishEl.play();
-      if (played && played.catch) played.catch(function () {});
+      if (fresh) playPath(vanishEl, THEMES.vanish);
+      else {
+        const played = vanishEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  let digEl = null;
+
+  function dig() {
+    try {
+      const fresh = !digEl;
+      if (fresh) {
+        digEl = new Audio();
+        digEl.volume = 0.7;
+        digEl.loop = false;
+      }
+      digEl.currentTime = 0;
+      if (fresh) playPath(digEl, THEMES.dig);
+      else {
+        const played = digEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  function stopDig() {
+    try {
+      if (digEl) {
+        digEl.pause();
+        digEl.currentTime = 0;
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  let flashEl = null;
+
+  function flash() {
+    try {
+      const fresh = !flashEl;
+      if (fresh) {
+        flashEl = new Audio();
+        flashEl.volume = 0.75;
+      }
+      flashEl.currentTime = 0;
+      if (fresh) playPath(flashEl, THEMES.flash);
+      else {
+        const played = flashEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  function stopFlash() {
+    try {
+      if (flashEl) {
+        flashEl.pause();
+        flashEl.currentTime = 0;
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  let ultEl = null;
+
+  function ult() {
+    try {
+      ultMode = true;
+      if (track) track.pause();
+      const fresh = !ultEl;
+      if (fresh) {
+        ultEl = new Audio();
+        ultEl.loop = true;
+        ultEl.volume = 0.7;
+      }
+      ultEl.currentTime = 0;
+      if (fresh) playPath(ultEl, THEMES.ult);
+      else {
+        const played = ultEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  let shootEl = null;
+
+  function shoot() {
+    try {
+      const fresh = !shootEl;
+      if (fresh) {
+        shootEl = new Audio();
+        shootEl.volume = 0.75;
+      }
+      shootEl.currentTime = 0;
+      if (fresh) playPath(shootEl, THEMES.shoot);
+      else {
+        const played = shootEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  let laughEl = null;
+
+  function laugh() {
+    try {
+      const fresh = !laughEl;
+      if (fresh) {
+        laughEl = new Audio();
+        laughEl.volume = 0.7;
+      }
+      laughEl.currentTime = 0;
+      if (fresh) playPath(laughEl, THEMES.laugh);
+      else {
+        const played = laughEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  let boxEl = null;
+
+  // the bout has its own track; it hands the fight theme back when it ends
+  function boxStart() {
+    try {
+      boxMode = true;
+      if (track) track.pause();
+      const fresh = !boxEl;
+      if (fresh) {
+        boxEl = new Audio();
+        boxEl.loop = true;
+        boxEl.volume = 0.6;
+      }
+      boxEl.currentTime = 0;
+      if (fresh) playPath(boxEl, THEMES.box);
+      else {
+        const played = boxEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  function boxStop() {
+    boxMode = false;
+    try {
+      if (boxEl) {
+        boxEl.pause();
+        boxEl.currentTime = 0;
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+    if (typeof state !== "undefined" && (state.screen === "fight" || state.screen === "challenge")) {
+      fight(state.fightTheme || "alt");
+    }
+  }
+
+  function stopUlt() {
+    ultMode = false;
+    try {
+      if (ultEl) {
+        ultEl.pause();
+        ultEl.currentTime = 0;
+      }
     } catch (error) {
       /* no sound, carry on */
     }
@@ -181,14 +438,28 @@ const audio = (function () {
 
   return {
     ensure: ensure,
+    warm: warm,
+    startNow: startNow,
     menu: menu,
     shop: shop,
     fight: fight,
     stopMusic: stopMusic,
     setSilent: setSilent,
-    winSound: winSound,
-    win: win,
+    winJingle: winJingle,
     vanish: vanish,
+    dig: dig,
+    stopDig: stopDig,
+    ult: ult,
+    stopUlt: stopUlt,
+    boxStart: boxStart,
+    boxStop: boxStop,
+    laugh: laugh,
+    shoot: shoot,
+    flash: flash,
+    stopFlash: stopFlash,
+    isUlt: function () {
+      return ultMode;
+    },
   };
 })();
 
@@ -196,17 +467,144 @@ const audio = (function () {
    shared soul box
    ============================================================ */
 
+// after dig! dig! dig! the soul is lancer's dig sprite and dirt holes open
+// around the box: step into one and the rest of the turn can't touch you
+const DIG_HOLE_SPOTS = [
+  [0.03, 0.26],
+  [0.97, 0.72],
+  [0.5, 1],
+];
+
+function createDirtHoles(parent) {
+  const list = DIG_HOLE_SPOTS.map(function (spot) {
+    const el = document.createElement("img");
+    el.className = "dirt-hole";
+    el.src = "assets/hole.png";
+    el.alt = "";
+    el.draggable = false;
+    parent.appendChild(el);
+    return { el: el, fx: spot[0], fy: spot[1], x: 0, y: 0, rx: 1, ry: 1 };
+  });
+
+  return {
+    list: list,
+    layout: function (x, y, w, h, size) {
+      list.forEach(function (hole) {
+        hole.x = x + hole.fx * w;
+        hole.y = y + hole.fy * h;
+        hole.rx = size * 0.5;
+        hole.ry = size * 0.34;
+        hole.el.style.width = size + "px";
+        hole.el.style.height = size * 0.68 + "px";
+        hole.el.style.transform =
+          "translate(" + (hole.x - hole.rx) + "px," + (hole.y - hole.ry) + "px)";
+      });
+    },
+    inside: function (px, py) {
+      for (let i = 0; i < list.length; i += 1) {
+        const hole = list[i];
+        const dx = (px - hole.x) / (hole.rx * 0.85);
+        const dy = (py - hole.y) / (hole.ry * 0.85);
+        if (dx * dx + dy * dy <= 1) return hole;
+      }
+      return null;
+    },
+  };
+}
+
+// a worm crawls up out of the hole he is hiding in and boots him back out
+function wormFromHole(parent, hole, onKick) {
+  const img = document.createElement("img");
+  img.className = "hole-worm";
+  img.src = "assets/worm.png";
+  img.alt = "";
+  img.draggable = false;
+  const size = Math.round(clamp((hole.rx || 12) * 2.6, 26, 64));
+  img.style.width = size + "px";
+  img.style.height = size + "px";
+  img.style.left = hole.x + "px";
+  img.style.top = hole.y + "px";
+  parent.appendChild(img);
+
+  let t = 0;
+  let done = false;
+
+  return {
+    tick: function (delta) {
+      if (done) return;
+      t += delta;
+      const rise = Math.min(1, t / 0.6);
+      img.style.opacity = String(rise);
+      img.style.transform =
+        "translate(-50%," +
+        (-50 - (1 - rise) * 60) +
+        "%) scale(" +
+        (0.3 + rise * 0.7) +
+        ") rotate(" +
+        Math.sin(t * 24) * 12 +
+        "deg)";
+      if (t >= 0.85) {
+        done = true;
+        img.remove();
+        onKick();
+      }
+    },
+    cancel: function () {
+      if (done) return;
+      done = true;
+      img.remove();
+    },
+  };
+}
+
+function dugSoulMarkup() {
+  return '<img class="dig-soul" src="assets/dig1.png" alt="">';
+}
+
+function soulCanDig() {
+  return !!(typeof fight !== "undefined" && fight && fight.dug);
+}
+
 function createSoulBox(stage, api, options) {
   const opts = options || {};
   const box = document.createElement("div");
   box.className = "sb-box";
   box.style.inset = (opts.pad || 0.06) * 100 + "%";
 
+  const dug = soulCanDig();
   const heart = document.createElement("div");
-  heart.className = "sb-heart";
-  heart.innerHTML = heartMarkup();
+  heart.className = "sb-heart" + (dug ? " is-dug" : "");
+  heart.innerHTML = dug ? dugSoulMarkup() : heartMarkup();
   box.appendChild(heart);
   stage.appendChild(box);
+
+  let holes = null;
+  let holePad = 0;
+  let safe = false;
+  let holeCd = 0;
+  let kicker = null;
+  if (dug) {
+    holes = createDirtHoles(box);
+    box.appendChild(heart); // keep lancer above the dirt
+  }
+
+  // queen's shield rides around the heart while its rounds last
+  const shielded = !!(
+    typeof fight !== "undefined" &&
+    fight &&
+    fight.shield &&
+    fight.shield.owner === api.target &&
+    fight.shield.rounds > 0
+  );
+
+  let shieldWrap = null;
+  if (shielded) {
+    shieldWrap = document.createElement("div");
+    shieldWrap.className = "sb-shield";
+    shieldWrap.innerHTML =
+      '<div class="sb-shield-spin"><img src="assets/shield.png" alt=""></div>';
+    box.appendChild(shieldWrap);
+  }
 
   const soul = {
     box: box,
@@ -229,8 +627,12 @@ function createSoulBox(stage, api, options) {
       soul.x = soul.w / 2;
       soul.y = soul.h / 2;
     }
-    soul.x = clamp(soul.x, soul.R, soul.w - soul.R);
-    soul.y = clamp(soul.y, soul.R, soul.h - soul.R);
+    if (holes) {
+      holePad = clamp(Math.min(soul.w, soul.h) * 0.08, 10, 22);
+      holes.layout(0, 0, soul.w, soul.h, holePad * 2);
+    }
+    soul.x = clamp(soul.x, soul.R - holePad, soul.w - soul.R + holePad);
+    soul.y = clamp(soul.y, soul.R - holePad, soul.h - soul.R + holePad);
     soul.draw();
   };
 
@@ -238,12 +640,35 @@ function createSoulBox(stage, api, options) {
     heart.style.transform =
       "translate(" + (soul.x - soul.R) + "px," + (soul.y - soul.R) + "px)";
     heart.classList.toggle("hurt", soul.flash > 0);
+    if (shieldWrap) {
+      shieldWrap.style.transform =
+        "translate(" + soul.x + "px," + soul.y + "px)";
+    }
   };
 
   soul.hurt = function (amount) {
-    fight.hp[api.target] = Math.max(0, fight.hp[api.target] - amount);
+    if (safe) return 0;
+    // the shield knocks the hit off before it ever reaches the heart
+    if (shieldWrap) {
+      soul.flash = 0.35;
+      return 0;
+    }
+    let taken = amount;
+    if (typeof hurtPlayer === "function") taken = hurtPlayer(api.target, amount);
+    else fight.hp[api.target] = Math.max(0, fight.hp[api.target] - amount);
     soul.flash = 0.35;
+    return taken;
   };
+
+  function leaveHole() {
+    safe = false;
+    soul.safe = false;
+    heart.classList.remove("in-hole");
+    if (kicker) {
+      kicker.cancel();
+      kicker = null;
+    }
+  }
 
   function inside(event) {
     const rect = box.getBoundingClientRect();
@@ -257,10 +682,10 @@ function createSoulBox(stage, api, options) {
     if (api.isOver()) return;
     const point = inside(event);
     if (
-      point.x < -30 ||
-      point.y < -30 ||
-      point.x > soul.w + 30 ||
-      point.y > soul.h + 30
+      point.x < -30 - holePad ||
+      point.y < -30 - holePad ||
+      point.x > soul.w + 30 + holePad ||
+      point.y > soul.h + 30 + holePad
     ) {
       return;
     }
@@ -278,8 +703,8 @@ function createSoulBox(stage, api, options) {
   function onMove(event) {
     if (soul.drag !== event.pointerId) return;
     const point = inside(event);
-    soul.x = clamp(point.x - grabX, soul.R, soul.w - soul.R);
-    soul.y = clamp(point.y - grabY, soul.R, soul.h - soul.R);
+    soul.x = clamp(point.x - grabX, soul.R - holePad, soul.w - soul.R + holePad);
+    soul.y = clamp(point.y - grabY, soul.R - holePad, soul.h - soul.R + holePad);
     soul.draw();
   }
 
@@ -322,13 +747,39 @@ function createSoulBox(stage, api, options) {
       soul.y += (my / length) * speed * delta;
     }
 
-    soul.x = clamp(soul.x, soul.R, soul.w - soul.R);
-    soul.y = clamp(soul.y, soul.R, soul.h - soul.R);
+    soul.x = clamp(soul.x, soul.R - holePad, soul.w - soul.R + holePad);
+    soul.y = clamp(soul.y, soul.R - holePad, soul.h - soul.R + holePad);
+
+    holeCd = Math.max(0, holeCd - delta);
+
+    if (holes && !safe && holeCd <= 0) {
+      const hole = holes.inside(soul.x, soul.y);
+      if (hole) {
+        // he drops into the dirt: gone from sight, and nothing can touch him
+        safe = true;
+        soul.safe = true;
+        heart.classList.add("in-hole");
+        kicker = wormFromHole(box, hole, function () {
+          // the worm digs him back out: visible again, and open to hits
+          leaveHole();
+          holeCd = 0.7;
+          soul.x = clamp(hole.x, soul.R, Math.max(soul.R, soul.w - soul.R));
+          soul.y = clamp(hole.y - hole.ry * 2.4, soul.R, soul.h - soul.R);
+          soul.draw();
+        });
+      }
+    }
+
+    // walking back out of the hole puts him back on the surface himself
+    if (safe && holes && !holes.inside(soul.x, soul.y)) leaveHole();
+    if (kicker) kicker.tick(delta);
+
     soul.flash = Math.max(0, soul.flash - delta);
     soul.draw();
   };
 
   soul.destroy = function () {
+    leaveHole();
     stage.removeEventListener("pointerdown", onDown);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
@@ -369,7 +820,6 @@ function makeDuck(stage, api) {
   soul.box.appendChild(duck);
 
   const TRAVEL = 7;
-  const fromLeft = Math.random() < 0.5;
   let t = 0;
   let hit = false;
   let lost = 0;
@@ -378,7 +828,7 @@ function makeDuck(stage, api) {
     const width = clamp(soul.w * 0.16, 44, 96);
     duck.style.width = width + "px";
 
-    const start = fromLeft ? -width : soul.w;
+    const start = soul.w;
     const target = soul.w / 2 - width / 2;
     const p = Math.min(1, t / TRAVEL);
     const eased = p * p * (3 - 2 * p);
@@ -410,11 +860,12 @@ function makeDuck(stage, api) {
     if (!hit && touching()) {
       hit = true;
       const before = fight.hp[api.target];
-      lost = Math.max(1, Math.ceil(before / 2));
-      soul.hurt(lost);
+      lost = soul.hurt(Math.max(1, Math.ceil(before / 2)));
       soul.flash = 0.7;
       soul.draw();
-      fight.tp[api.attacker] = Math.min(MAX_TP, fight.tp[api.attacker] + lost * 2);
+      if (lost) {
+        fight.tp[api.attacker] = Math.min(MAX_TP, fight.tp[api.attacker] + lost * 2);
+      }
       duck.style.display = "none";
     }
   }
@@ -571,8 +1022,7 @@ function makeLaser(stage, api) {
       if (drain >= 0.5) {
         drain -= 0.5;
         const amount = 1 + Math.floor(contact * 0.7);
-        damage += amount;
-        soul.hurt(amount);
+        damage += soul.hurt(amount);
         soul.flash = 0.3;
         soul.draw();
       }
@@ -601,435 +1051,768 @@ function makeLaser(stage, api) {
 }
 
 /* ============================================================
-   rouxls: k round (25 tp)
+   queen: the stomp (5 tp) — one boot at a time, barely warned at all
    ============================================================ */
 
-function kroundImage(src, className) {
-  const image = document.createElement("img");
-  image.className = className;
-  image.src = src;
-  image.alt = "";
-  image.draggable = false;
-  return image;
-}
+function makeStomps(stage, api, opts) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
 
-function kroundPair(stage, withBow) {
-  const stack = document.createElement("div");
-  stack.className = "kr-stack";
+  // the whole warning is the time between the boot showing up and it landing
+  const FALL = 0.12;
+  const WARN = Math.max(0.05, opts.warn - FALL);
+  const LIFT = 0.2;
+  const MAX = opts.max;
+  const DMG = opts.damage;
 
-  const idle = kroundImage("assets/kround-idle.png", "kr-sprite");
-  stack.appendChild(idle);
-
-  let bow = null;
-  if (withBow) {
-    bow = kroundImage("assets/kround-bow.png", "kr-sprite kr-bow");
-    bow.style.opacity = "0";
-    stack.appendChild(bow);
-  }
-
-  stage.appendChild(stack);
-  return { stack: stack, idle: idle, bow: bow };
-}
-
-function makeKroundSummon(stage, api) {
-  stage.classList.add("ch-kr");
-  audio.setSilent(true);
-
-
-  const pair = kroundPair(stage, false);
-  pair.stack.classList.add("enter");
-
-  const text = document.createElement("p");
-  text.className = "kr-text";
-  text.textContent = "* something is here.";
-  stage.appendChild(text);
-
-  return { tick: function () {} };
-}
-
-function makeKroundBow(stage, api) {
-  stage.classList.add("ch-kr");
-  audio.setSilent(true);
-
-  const kr = fight.kround;
-  const pair = kroundPair(stage, true);
-
-  const text = document.createElement("p");
-  text.className = "kr-text";
-  text.textContent = "* k round bows back. mercy " + (kr ? kr.mercy : 0) + "%.";
-  stage.appendChild(text);
-
-  const gain = document.createElement("span");
-  gain.className = "kr-gain";
-  gain.textContent = "+20%";
-  stage.appendChild(gain);
-
-  let t = 0;
-
-  return {
-    tick: function (delta) {
-      t += delta;
-      pair.bow.style.opacity = Math.floor(t * 2.6) % 2 === 1 ? "1" : "0";
-    },
-  };
-}
-
-function makeKroundVanish(stage, api) {
-  stage.classList.add("ch-kr");
-  audio.setSilent(true);
-
-  const pair = kroundPair(stage, true);
-
-  const text = document.createElement("p");
-  text.className = "kr-text";
-  text.textContent = "* ...";
-  stage.appendChild(text);
-
-  let t = 0;
-  let rang = false;
-
-  return {
-    tick: function (delta) {
-      t += delta;
-      const bowing = t > 0.9 && t < 2.1 && Math.floor(t * 3) % 2 === 1;
-      pair.bow.style.opacity = bowing ? "1" : "0";
-
-      if (t >= 2.1 && !rang) {
-        rang = true;
-        audio.vanish();
-        pair.stack.classList.add("gone");
-        text.textContent = "* he is satisfied.";
-      }
-      if (t >= 2.9) text.textContent = "* ...gone.";
-    },
-  };
-}
-
-function makeKroundAttack(stage, api, mode) {
-  stage.classList.add("ch-kr-stage");
-  audio.setSilent(true);
-
-  const soul = createSoulBox(stage, api, { pad: 0.04 });
-
-  const fighter = kroundImage("assets/kround-idle.png", "kr-fighter");
-  soul.box.appendChild(fighter);
-
-  const hud = document.createElement("span");
-  hud.className = "kr-hud";
-  soul.box.appendChild(hud);
-
-  const shots = [];
-  const stars = [];
-  let size = 120;
-  let fighterX = 0;
-  let t = 0;
-  let fireT = 0.7;
-  let cycle = 0;
-  let stomped = false;
-  let damage = 0;
+  const live = [];
+  let spawnCd = 0.3;
+  let stomps = 0;
   let hits = 0;
 
-  function layout() {
-    soul.measure();
-    size = Math.max(60, Math.min(soul.h * 0.54, soul.w * 0.46));
-    fighter.style.height = size + "px";
-    const width = fighter.offsetWidth || size * 0.54;
-    if (!fighterX) fighterX = (soul.w - width) / 2;
-    fighterX = clamp(fighterX, 0, soul.w - width);
-    fighter.style.left = fighterX + "px";
-  }
+  function spawn() {
+    const w = Math.max(soul.w * 0.36, 70);
+    const x = Math.random() * Math.max(1, soul.w - w);
 
-  function spawnSparkle(x, y) {
-    const image = kroundImage("assets/sparkle.png", "kr-shot");
-    const shotSize = clamp(soul.w * 0.07, 16, 40);
-    image.style.width = shotSize + "px";
-    soul.box.appendChild(image);
+    const boot = document.createElement("img");
+    boot.className = "stomp-boot";
+    boot.src = "assets/stomp.png";
+    boot.alt = "";
+    boot.draggable = false;
+    boot.style.left = x + w / 2 + "px";
+    boot.style.width = w + "px";
+    boot.style.transform = "translate(-50%,-112%)";
+    soul.box.appendChild(boot);
 
-    const angle = Math.atan2(soul.y - y, soul.x - x) + (Math.random() - 0.5) * 0.3;
-    const speed = Math.min(soul.w, soul.h) * (mode === "sparkles" ? 0.62 : 0.5);
-
-    shots.push({
-      image: image,
-      x: x,
-      y: y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      size: shotSize,
-      rot: Math.random() * 360,
-      spin: (Math.random() - 0.5) * 260,
-      life: 2.8,
-    });
-  }
-
-  function burst(x, y) {
-    for (let i = 0; i < 10; i += 1) {
-      const image = kroundImage("assets/sparkle.png", "kr-star");
-      const starSize = clamp(soul.w * 0.05, 12, 28);
-      image.style.width = starSize + "px";
-      soul.box.appendChild(image);
-      const angle = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
-      const speed = Math.min(soul.w, soul.h) * (0.9 + Math.random() * 0.5);
-      stars.push({
-        image: image,
-        x: x,
-        y: y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 120,
-        size: starSize,
-        rot: Math.random() * 360,
-        spin: (Math.random() - 0.5) * 400,
-        life: 0.9,
-      });
-    }
-  }
-
-  function stompImpact() {
-    const impactX = fighterX + size * 0.27;
-    const impactY = soul.h - size * 0.1;
-    burst(impactX, impactY);
-
-    if (Math.hypot(soul.x - impactX, soul.y - impactY) < size * 0.6) {
-      hits += 1;
-      damage += 4;
-      soul.hurt(4);
-      soul.flash = 0.4;
-    }
+    live.push({ x: x, w: w, t: 0, phase: "warn", boot: boot });
+    stomps += 1;
   }
 
   function tick(delta) {
-    t += delta;
     soul.tick(delta);
+    spawnCd -= delta;
 
-    const width = fighter.offsetWidth || size * 0.54;
+    if (live.length < MAX && spawnCd <= 0) {
+      spawn();
+      spawnCd = MAX > 1 ? 0.6 : 0.25;
+    }
 
-    if (mode === "sparkles") {
-      fireT -= delta;
-      if (fireT <= 0) {
-        fireT = 0.68;
-        spawnSparkle(fighterX + width / 2, soul.h - size * 0.72);
+    for (let i = live.length - 1; i >= 0; i -= 1) {
+      const foot = live[i];
+      foot.t += delta;
+
+      if (foot.phase === "warn") {
+        foot.boot.style.transform =
+          "translate(-50%,-112%) translateX(" + Math.sin(foot.t * 34) * 2 + "px)";
+        if (foot.t >= WARN) {
+          foot.phase = "fall";
+          foot.t = 0;
+        }
+        continue;
       }
-      fighter.style.transform = "translateY(" + Math.sin(t * 2.2) * 3 + "px)";
-    } else {
-      cycle += delta;
-      const CYCLE = 3.2;
-      if (cycle >= CYCLE) {
-        cycle -= CYCLE;
-        stomped = false;
-        fighter.src = "assets/kround-idle.png";
+
+      if (foot.phase === "fall") {
+        const p = Math.min(1, foot.t / FALL);
+        foot.boot.style.transform = "translate(-50%," + (-112 + p * 112) + "%)";
+        if (p >= 1) {
+          if (soul.x > foot.x - soul.R && soul.x < foot.x + foot.w + soul.R) {
+            hits += 1;
+            soul.hurt(DMG);
+            soul.draw();
+          }
+          foot.phase = "lift";
+          foot.t = 0;
+        }
+        continue;
       }
 
-      if (cycle < 1.0) {
-        fighterX += (soul.x - width / 2 - fighterX) * Math.min(1, delta * 1.6);
-        fighter.src = "assets/kround-idle.png";
-        fighter.style.transform = "translateY(0px)";
-      } else if (cycle < 1.6) {
-        const p = (cycle - 1.0) / 0.6;
-        fighter.style.transform =
-          "translateY(" + -Math.sin(p * Math.PI * 0.5) * size * 0.95 + "px)";
-        fighter.src = "assets/kround-jump.png";
-        fighterX += (soul.x - width / 2 - fighterX) * Math.min(1, delta * 5);
-      } else if (cycle < 2.5) {
-        fighter.style.transform = "translateY(0px)";
-        fighter.src = "assets/kround-stomp.png";
-        if (!stomped) {
-          stomped = true;
-          stompImpact();
+      const p = Math.min(1, foot.t / LIFT);
+      foot.boot.style.transform = "translate(-50%," + -p * 112 + "%)";
+      if (p >= 1) {
+        foot.boot.remove();
+        live.splice(i, 1);
+      }
+    }
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { stomps: stomps, hits: hits, damage: hits * DMG };
+    },
+  };
+}
+
+function makeStomp(stage, api) {
+  return makeStomps(stage, api, { warn: 1, max: 1, damage: 5 });
+}
+
+function makeDoubleStomp(stage, api) {
+  // two boots at once, but each one only chips a single hp
+  return makeStomps(stage, api, { warn: 0.5, max: 2, damage: 1 });
+}
+
+/* ============================================================
+   queen: wireframe (10 tp) — three bullets at a time, outward
+   ============================================================ */
+
+const LAUGH_TIME = 1.92;
+
+function makeWires(stage, api, opts) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
+
+  const heads = [];
+  const shots = [];
+  const SPIRAL = 0.42;
+
+  let spawnCd = 0.4;
+  let swirl = Math.random() * Math.PI * 2;
+  let hits = 0;
+  let grace = 1;
+  let bodyDrain = 0;
+  let shotCd = 0;
+
+  function bodyRadius(head) {
+    return head.size * 0.33;
+  }
+
+  // every volley a head fires gets its own shooting sound, lightly spaced out
+  function shotSoundNow() {
+    if (shotCd > 0) return;
+    shotCd = 0.28;
+    if (typeof audio !== "undefined" && audio.shoot) audio.shoot();
+  }
+
+  function spawnHead() {
+    const size = Math.max(56, soul.w * opts.headScale);
+    const x = size / 2 + Math.random() * Math.max(1, soul.w - size);
+    const y = size / 2 + Math.random() * Math.max(1, soul.h - size);
+
+    const el = document.createElement("img");
+    el.className = "wire-foe";
+    el.src = "assets/wire.png";
+    el.alt = "";
+    el.draggable = false;
+    el.style.width = size + "px";
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    el.style.opacity = "0";
+    soul.box.appendChild(el);
+
+    heads.push({ el: el, x: x, y: y, size: size, t: 0, phase: "fade", life: 0, age: 0 });
+
+    // fade in, wherever it landed
+    window.setTimeout(function () {
+      el.style.opacity = "1";
+    }, 20);
+  }
+
+  function shoot(head, angle) {
+    const r = bodyRadius(head);
+    const sx = head.x + Math.cos(angle) * r;
+    const sy = head.y + Math.sin(angle) * r;
+    const speed = Math.max(160, Math.min(soul.w, soul.h) * 0.55);
+
+    const img = document.createElement("img");
+    img.className = "wire-shot";
+    img.src = "assets/wire-bullet.png";
+    img.alt = "";
+    img.draggable = false;
+    img.style.left = sx + "px";
+    img.style.top = sy + "px";
+    img.style.transform = "translate(-50%,-50%) rotate(" + angle + "rad)";
+    soul.box.appendChild(img);
+
+    shots.push({
+      el: img,
+      x: sx,
+      y: sy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      dead: false,
+    });
+  }
+
+  function tick(delta) {
+    soul.tick(delta);
+    spawnCd -= delta;
+    shotCd = Math.max(0, shotCd - delta);
+    grace = Math.max(0, grace - delta);
+
+    if (heads.length < opts.maxHeads && spawnCd <= 0) {
+      spawnHead();
+      spawnCd = opts.gap;
+    }
+
+    for (let i = heads.length - 1; i >= 0; i -= 1) {
+      const head = heads[i];
+      head.t += delta;
+      head.age += delta;
+
+      if (head.phase === "fade") {
+        if (head.t >= 0.6) {
+          head.phase = "laugh";
+          head.t = 0;
+          if (typeof audio !== "undefined" && audio.laugh) audio.laugh();
+        }
+        continue;
+      }
+
+      if (head.phase === "laugh") {
+        if (head.t >= LAUGH_TIME) {
+          head.phase = "fire";
+          head.t = 0;
+          shotSoundNow();
+        }
+        continue;
+      }
+
+      head.life += delta;
+      head.t2 = (head.t2 || 0) + delta;
+
+      if (opts.mode === "swirl") {
+        // one long arm of bullets, turning as it goes
+        let fired = false;
+        while (head.t2 >= 0.07) {
+          head.t2 -= 0.07;
+          swirl += SPIRAL;
+          shoot(head, swirl);
+          fired = true;
+        }
+        if (fired) shotSoundNow();
+        if (head.life >= 3.2) {
+          head.el.style.opacity = "0";
+          window.setTimeout(function () {
+            head.el.remove();
+          }, 500);
+          heads.splice(i, 1);
+        }
+      } else {
+        // go rogue: every bullet picks its own way out
+        let fired = false;
+        while (head.t2 >= 0.2) {
+          head.t2 -= 0.2;
+          shoot(head, Math.random() * Math.PI * 2);
+          shoot(head, Math.random() * Math.PI * 2);
+          fired = true;
+        }
+        if (fired) shotSoundNow();
+        // no head stays on the field longer than six seconds
+        if (head.age >= 6) {
+          head.el.remove();
+          heads.splice(i, 1);
         }
       }
+    }
 
-      fighterX = clamp(fighterX, 0, soul.w - width);
-      fighter.style.left = fighterX + "px";
+    if (grace <= 0) {
+      for (let i = 0; i < heads.length; i += 1) {
+        const head = heads[i];
+        if (
+          Math.hypot(soul.x - head.x, soul.y - head.y) <
+          bodyRadius(head) + soul.R * 0.5
+        ) {
+          bodyDrain += delta;
+          if (bodyDrain >= 0.45) {
+            bodyDrain = 0;
+            hits += 1;
+            soul.hurt(1);
+            soul.draw();
+          }
+          break;
+        }
+      }
     }
 
     for (let i = shots.length - 1; i >= 0; i -= 1) {
       const shot = shots[i];
       shot.x += shot.vx * delta;
       shot.y += shot.vy * delta;
-      shot.life -= delta;
-      shot.rot += shot.spin * delta;
+      shot.el.style.left = shot.x + "px";
+      shot.el.style.top = shot.y + "px";
 
-      if (
-        Math.hypot(soul.x - shot.x, soul.y - shot.y) <
-        shot.size * 0.42 + soul.R * 0.85
-      ) {
+      if (!shot.dead && Math.hypot(soul.x - shot.x, soul.y - shot.y) < soul.R + 7) {
+        shot.dead = true;
         hits += 1;
-        damage += 2;
         soul.hurt(2);
-        soul.flash = 0.25;
-        shot.life = 0;
+        soul.draw();
       }
 
-      if (
-        shot.life <= 0 ||
-        shot.x < -60 ||
-        shot.y < -60 ||
-        shot.x > soul.w + 60 ||
-        shot.y > soul.h + 60
-      ) {
-        shot.image.remove();
+      const gone =
+        shot.x < -60 || shot.y < -60 || shot.x > soul.w + 60 || shot.y > soul.h + 60;
+      if (gone || shot.dead) {
+        shot.el.remove();
         shots.splice(i, 1);
-        continue;
       }
-
-      shot.image.style.transform =
-        "translate(" +
-        (shot.x - shot.size / 2) +
-        "px," +
-        (shot.y - shot.size / 2) +
-        "px) rotate(" +
-        shot.rot +
-        "deg)";
     }
-
-    for (let i = stars.length - 1; i >= 0; i -= 1) {
-      const star = stars[i];
-      star.vy += 520 * delta;
-      star.x += star.vx * delta;
-      star.y += star.vy * delta;
-      star.rot += star.spin * delta;
-      star.life -= delta;
-
-      if (star.life <= 0) {
-        star.image.remove();
-        stars.splice(i, 1);
-        continue;
-      }
-
-      star.image.style.opacity = Math.max(0, star.life / 0.9);
-      star.image.style.transform =
-        "translate(" +
-        (star.x - star.size / 2) +
-        "px," +
-        (star.y - star.size / 2) +
-        "px) rotate(" +
-        star.rot +
-        "deg)";
-    }
-
-    hud.textContent =
-      "hits " + hits + " · " + fight.hp[api.target] + "/" + MAX_HP + " hp";
   }
-
-  const onResize = function () {
-    layout();
-  };
-  window.addEventListener("resize", onResize);
-  requestAnimationFrame(layout);
 
   return {
     tick: tick,
     report: function () {
-      return { hits: hits, damage: damage };
-    },
-    destroy: function () {
-      window.removeEventListener("resize", onResize);
-      shots.forEach(function (shot) {
-        shot.image.remove();
-      });
-      stars.forEach(function (star) {
-        star.image.remove();
-      });
-      soul.destroy();
+      return { hits: hits, damage: hits * 2 };
     },
   };
 }
 
-/* ---------- k round fight flow ---------- */
-
-function bowToKround() {
-  const kr = fight.kround;
-  if (!kr || !kr.active) return;
-  kr.mercy = Math.min(100, kr.mercy + 20);
-  audio.ensure();
-  openChallenge(
-    {
-      id: "bow",
-      name: "bow",
-      duration: 2,
-      kind: "bow",
-      who: characterOf(kr.target).name + " bows to k round",
-      after: afterBow,
-    },
-    kr.target,
-    kr.owner,
-    makeKroundBow
-  );
+function makeSwirl(stage, api) {
+  return makeWires(stage, api, { mode: "swirl", maxHeads: 1, gap: 0.5, headScale: 0.52 });
 }
 
-function afterBow() {
-  const kr = fight.kround;
-  if (!kr || !kr.active) {
-    go("fight");
-    return;
+function makeRogue(stage, api) {
+  return makeWires(stage, api, { mode: "rogue", maxHeads: 3, gap: 1.1, headScale: 0.42 });
+}
+
+/* ============================================================
+   queen: toast (15 tp) — a few kind words, half a point of hp
+   ============================================================ */
+
+function makeToast(stage, api) {
+  const target = api.target;
+  fight.hp[target] = Math.max(0, Math.round((fight.hp[target] - 0.5) * 10) / 10);
+
+  const line = "a toast, to you.";
+  if (typeof appendChatLine === "function") appendChatLine(api.attacker, line);
+  if (typeof showChatBubble === "function") showChatBubble(api.attacker, line);
+
+  api.end({});
+  return {};
+}
+
+/* ============================================================
+   queen: recruit (30 / 60 / 100 tp) — someone joins her side
+   ============================================================ */
+
+function makeRecruit(stage, api) {
+  const side = api.attacker;
+  const foe = api.target;
+  const foePick = state.picks ? state.picks[foe] : null;
+
+  stage.classList.add("ch-pick");
+
+  const row = document.createElement("div");
+  row.className = "pick-row";
+
+  CHARACTERS.forEach(function (who) {
+    if (who.id === "queen" || who.id === foePick) return;
+
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "pick-card";
+
+    const img = document.createElement("img");
+    img.src = who.src;
+    img.alt = "";
+    img.draggable = false;
+
+    const name = document.createElement("span");
+    name.textContent = who.name;
+
+    card.appendChild(img);
+    card.appendChild(name);
+    card.addEventListener("click", function () {
+      if (api.isOver()) return;
+      fight.ally = { id: who.id, name: who.name, src: who.src, side: side };
+      fight.throws = 0;
+      const line = who.name + ", you are on my side now.";
+      if (typeof appendChatLine === "function") appendChatLine(side, line);
+      if (typeof showChatBubble === "function") showChatBubble(side, line);
+      api.end({});
+    });
+
+    row.appendChild(card);
+  });
+
+  stage.appendChild(row);
+  return {};
+}
+
+/* ============================================================
+   throw (granted to whoever fights the recruited ally)
+   lancer goes to the goal — two good throws free them
+   ============================================================ */
+
+function makeThrow(stage, api) {
+  stage.classList.add("ch-throw");
+
+  const wrap = document.createElement("div");
+  wrap.className = "throw-stage";
+
+  const goal = document.createElement("div");
+  goal.className = "throw-goal";
+  goal.textContent = "goal";
+
+  const lancer = document.createElement("img");
+  lancer.className = "throw-lancer";
+  lancer.src = "assets/lancer.jpg";
+  lancer.alt = "lancer";
+  lancer.draggable = false;
+
+  function makeBar(which) {
+    const el = document.createElement("div");
+    el.className = "throw-bar " + which;
+    const zone = document.createElement("div");
+    zone.className = "throw-zone";
+    const needle = document.createElement("i");
+    needle.className = "throw-needle";
+    el.appendChild(zone);
+    el.appendChild(needle);
+    return el;
   }
-  if (kr.mercy >= 100) kroundVanish();
-  else kroundAttack();
-}
 
-function kroundAttack() {
-  const kr = fight.kround;
-  if (!kr || !kr.active) return;
+  const powerBar = makeBar("power");
+  const heightBar = makeBar("height");
+  const powerZone = powerBar.querySelector(".throw-zone");
+  const heightZone = heightBar.querySelector(".throw-zone");
+  const powerNeedle = powerBar.querySelector(".throw-needle");
+  const heightNeedle = heightBar.querySelector(".throw-needle");
 
-  const mode = kr.mode === "sparkles" ? "stomp" : "sparkles";
-  kr.mode = mode;
+  const hint = document.createElement("p");
+  hint.className = "throw-hint";
+  hint.textContent = "click to set the distance";
 
-  openChallenge(
-    mode === "sparkles"
-      ? {
-          id: "kr-sparkles",
-          name: "sparkle shot",
-          duration: 10,
-          kind: "kr",
-          who: "k round — sparkle shot",
-          after: kroundBack,
-        }
-      : {
-          id: "kr-stomp",
-          name: "jump & stomp",
-          duration: 11,
-          kind: "kr",
-          who: "k round — jump & stomp",
-          after: kroundBack,
-        },
-    kr.owner,
-    kr.target,
-    function (stage, api) {
-      return makeKroundAttack(stage, api, mode);
+  wrap.appendChild(goal);
+  wrap.appendChild(lancer);
+  wrap.appendChild(powerBar);
+  wrap.appendChild(heightBar);
+  wrap.appendChild(hint);
+  stage.appendChild(wrap);
+
+  const ZONE = 0.11;
+  const powerTarget = 0.22 + Math.random() * 0.56;
+  const heightTarget = 0.22 + Math.random() * 0.56;
+
+  powerZone.style.left = (powerTarget - ZONE / 2) * 100 + "%";
+  powerZone.style.width = ZONE * 100 + "%";
+  heightZone.style.left = (heightTarget - ZONE / 2) * 100 + "%";
+  heightZone.style.width = ZONE * 100 + "%";
+
+  let phase = "power";
+  let sweep = 0;
+  let power = 0;
+  let height = 0;
+  let perfect = false;
+  let flyT = 0;
+  let line = "";
+
+  function sweepValue(t) {
+    const p = (t % 1.4) / 1.4;
+    return p < 0.5 ? p * 2 : 2 - p * 2;
+  }
+
+  function stop() {
+    if (phase === "power") {
+      power = sweepValue(sweep);
+      powerNeedle.style.left = power * 100 + "%";
+      phase = "height";
+      hint.textContent = "click to set the height";
+      return;
     }
-  );
-}
-
-function kroundBack() {
-  const kr = fight.kround;
-  if (kr) fight.turn = kr.target;
-  go("fight");
-}
-
-function kroundVanish() {
-  const kr = fight.kround;
-  if (!kr) return;
-  openChallenge(
-    {
-      id: "vanish",
-      name: "appeased",
-      duration: 4,
-      kind: "vanish",
-      who: "k round is appeased",
-      after: afterVanish,
-    },
-    kr.target,
-    kr.owner,
-    makeKroundVanish
-  );
-}
-
-function afterVanish() {
-  const kr = fight.kround;
-  fight.kround = null;
-  if (kr) {
-    fight.tp[kr.owner] = 0;
-    fight.turn = kr.owner;
+    if (phase === "height") {
+      height = sweepValue(sweep);
+      heightNeedle.style.left = height * 100 + "%";
+      phase = "fly";
+      flyT = 0;
+      perfect =
+        Math.abs(power - powerTarget) <= ZONE * 0.75 &&
+        Math.abs(height - heightTarget) <= ZONE * 0.75;
+      hint.textContent = perfect ? "lancer flies true" : "lancer wobbles";
+    }
   }
-  audio.setSilent(false);
-  go("fight");
+
+  function onDown(event) {
+    event.preventDefault();
+    if (phase === "power" || phase === "height") stop();
+  }
+
+  stage.addEventListener("pointerdown", onDown);
+
+  function tick(delta) {
+    if (phase === "power" || phase === "height") {
+      sweep += delta;
+      const v = sweepValue(sweep) * 100 + "%";
+      if (phase === "power") powerNeedle.style.left = v;
+      else heightNeedle.style.left = v;
+      return;
+    }
+
+    if (phase !== "fly") return;
+
+    flyT += delta;
+    const p = Math.min(1, flyT / 0.6);
+    lancer.style.left = 6 + 66 * p + "%";
+    lancer.style.bottom = 30 + 40 * p + "%";
+    lancer.style.transform = "rotate(" + (-24 + 40 * p) + "deg)";
+    if (perfect) lancer.style.opacity = String(1 - p * 0.85);
+
+    if (p < 1) return;
+
+    phase = "done";
+    if (perfect) {
+      fight.throws = (fight.throws || 0) + 1;
+      line = "lancer is in the goal.";
+      if (fight.throws >= 2 && fight.ally) {
+        const freed = fight.ally.name;
+        fight.throws = 0;
+        fight.ally = null;
+        fight.recruitUses = Math.min(2, (fight.recruitUses || 0) + 1);
+        line = freed + " is free.";
+      }
+      if (typeof appendChatLine === "function") appendChatLine(api.attacker, line);
+    } else {
+      line = "lancer bounces off the goal.";
+    }
+
+    setTimeout(function () {
+      if (!api.isOver()) api.end({});
+    }, 520);
+  }
+
+  return {
+    tick: tick,
+    destroy: function () {
+      stage.removeEventListener("pointerdown", onDown);
+    },
+    report: function () {
+      return { perfect: perfect, line: line };
+    },
+  };
+}
+
+/* ============================================================
+   queen: the bout (20 tp) — ten hits each, own health bars
+   ============================================================ */
+
+function makeBox(stage, api) {
+  stage.classList.add("ch-box");
+  if (typeof audio !== "undefined" && audio.boxStart) audio.boxStart();
+
+  const ring = document.createElement("div");
+  ring.className = "box-ring";
+
+  const hud = document.createElement("div");
+  hud.className = "box-hud";
+  hud.innerHTML =
+    '<div class="box-side"><span class="box-name">you</span>' +
+    '<div class="box-bar you"><i></i></div></div>' +
+    '<div class="box-side right"><span class="box-name">her</span>' +
+    '<div class="box-bar her"><i></i></div></div>';
+  ring.appendChild(hud);
+
+  const youImg = document.createElement("img");
+  youImg.className = "boxer you";
+  youImg.src = "assets/boxer-you.png";
+  youImg.alt = "";
+  youImg.draggable = false;
+  ring.appendChild(youImg);
+
+  const herImg = document.createElement("img");
+  herImg.className = "boxer her";
+  herImg.src = "assets/boxer-queen.png";
+  herImg.alt = "";
+  herImg.draggable = false;
+  ring.appendChild(herImg);
+
+  const star = document.createElement("img");
+  star.className = "box-star";
+  star.src = "assets/boxer-hit.png";
+  star.alt = "";
+  star.draggable = false;
+  ring.appendChild(star);
+
+  stage.appendChild(ring);
+
+  const youBar = hud.querySelector(".box-bar.you i");
+  const herBar = hud.querySelector(".box-bar.her i");
+
+  const SRC = {
+    idle: "assets/boxer-you.png",
+    up: "assets/boxer-you-up.png",
+    duck: "assets/boxer-you-duck.png",
+    hurt: "assets/boxer-you-hurt.png",
+    her: "assets/boxer-queen.png",
+    herPunch: "assets/boxer-queen-punch.png",
+    herHurt: "assets/boxer-queen-hurt.png",
+  };
+
+  let youHp = 10;
+  let herHp = 10;
+  let youLeft = 0;
+  let herLeft = 0;
+  let dodge = 0;
+  let phase = "open";
+  let pt = 0;
+  let struck = false;
+  let over = false;
+  let winner = null;
+
+  function bars() {
+    youBar.style.width = (youHp / 10) * 100 + "%";
+    herBar.style.width = (herHp / 10) * 100 + "%";
+  }
+  bars();
+
+  let youMode = "";
+  function setYou(mode) {
+    if (youMode === mode) return;
+    youMode = mode;
+    youImg.src = SRC[mode] || SRC.idle;
+    youImg.classList.toggle("up", mode === "up");
+    youImg.classList.toggle("lunge", mode === "punch");
+    youImg.classList.toggle("duck", mode === "duck");
+    youImg.classList.toggle("hurt", mode === "hurt");
+  }
+  setYou("idle");
+
+  let herMode = "";
+  function setHer(mode) {
+    if (herMode === mode) return;
+    herMode = mode;
+    herImg.src =
+      mode === "hit" ? SRC.herPunch : mode === "hurt" ? SRC.herHurt : SRC.her;
+    herImg.classList.toggle("lunge", mode === "hit");
+    herImg.classList.toggle("hurt", mode === "hurt");
+    herImg.classList.toggle("wind", mode === "wind");
+  }
+  setHer("idle");
+
+  function endBout(who) {
+    if (over) return;
+    over = true;
+    winner = who;
+    setYou(who === "you" ? "up" : "hurt");
+    setHer(who === "you" ? "hurt" : "idle");
+    setTimeout(function () {
+      api.end({ box: who });
+    }, 900);
+  }
+
+  function hitHer() {
+    herHp = Math.max(0, herHp - 1);
+    bars();
+    herLeft = 0.25;
+    setHer("hurt");
+    star.classList.remove("on");
+    void star.offsetWidth;
+    star.classList.add("on");
+    if (herHp <= 0) endBout("you");
+  }
+
+  function hitYou() {
+    youHp = Math.max(0, youHp - 1);
+    bars();
+    youLeft = 0.35;
+    setYou("hurt");
+    if (youHp <= 0) endBout("her");
+  }
+
+  function punch(up) {
+    if (over) return;
+    setYou(up ? "up" : "punch");
+    youLeft = 0.18;
+    const open = phase === "open" || phase === "rest";
+    if (open || (up && phase === "wind")) hitHer();
+  }
+
+  function slip() {
+    if (over) return;
+    dodge = 0.45;
+    setYou("duck");
+    youLeft = 0.2;
+  }
+
+  let downX = 0;
+  let downY = 0;
+  let downId = null;
+
+  function onDown(event) {
+    if (over) return;
+    downX = event.clientX;
+    downY = event.clientY;
+    downId = event.pointerId;
+    event.preventDefault();
+  }
+
+  function onUp(event) {
+    if (downId !== event.pointerId) return;
+    downId = null;
+    const dx = event.clientX - downX;
+    const dy = event.clientY - downY;
+
+    if (Math.hypot(dx, dy) < 26) {
+      punch(false);
+      return;
+    }
+    if (Math.abs(dy) > Math.abs(dx) && dy < 0) {
+      punch(true);
+      return;
+    }
+    slip();
+  }
+
+  function onCancel(event) {
+    if (downId === event.pointerId) downId = null;
+  }
+
+  stage.addEventListener("pointerdown", onDown);
+  stage.addEventListener("pointerup", onUp);
+  stage.addEventListener("pointercancel", onCancel);
+
+  function tick(delta) {
+    if (over) return;
+    pt += delta;
+    youLeft = Math.max(0, youLeft - delta);
+    herLeft = Math.max(0, herLeft - delta);
+    dodge = Math.max(0, dodge - delta);
+
+    if (youLeft <= 0) setYou("idle");
+    if (herLeft <= 0) setHer("idle");
+
+    if (phase === "open") {
+      if (pt >= 0.9) {
+        phase = "wind";
+        pt = 0;
+        setHer("wind");
+      }
+    } else if (phase === "wind") {
+      if (pt >= 0.5) {
+        phase = "hit";
+        pt = 0;
+        struck = false;
+        setHer("hit");
+      }
+    } else if (phase === "hit") {
+      if (!struck && pt >= 0.12) {
+        struck = true;
+        if (dodge <= 0) hitYou();
+      }
+      if (pt >= 0.32) {
+        phase = "rest";
+        pt = 0;
+        setHer("idle");
+      }
+    } else if (pt >= 0.75) {
+      phase = "open";
+      pt = 0;
+    }
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return {
+        winner: winner,
+        you: youHp,
+        her: herHp,
+        who: winner === "you" ? api.target : winner === "her" ? api.attacker : null,
+      };
+    },
+    destroy: function () {
+      stage.removeEventListener("pointerdown", onDown);
+      stage.removeEventListener("pointerup", onUp);
+      stage.removeEventListener("pointercancel", onCancel);
+      if (typeof audio !== "undefined" && audio.boxStop) audio.boxStop();
+    },
+  };
 }

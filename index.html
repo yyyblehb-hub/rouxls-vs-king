@@ -17,7 +17,7 @@
 
   <section id="screen-menu" class="screen" aria-label="main menu">
     <div class="boxes menu-boxes menu-top">
-      <div class="box dialogue"><p class="line" id="menu-line"></p></div>
+      <div class="box dialogue"><p class="line" id="menu-line"></p><p class="win-count" id="win-count">wins · p1 0 — p2 0</p></div>
     </div>
     <div class="stage">
       <video id="shop-video" class="shop-video" src="assets/shop.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" aria-hidden="true" tabindex="-1"></video>
@@ -26,7 +26,11 @@
     <div class="boxes menu-boxes menu-bottom">
       <div class="menu-choices">
         <button class="opt menu-choice sel" type="button" data-action="create">create lobby</button>
-        <input id="room-code-input" class="room-input menu-code" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="room code to join">
+        <div class="menu-join">
+          <input id="room-code-input" class="room-input menu-code" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="room code to join">
+          <button class="opt menu-choice" type="button" data-action="characters">characters</button>
+        </div>
+        <button class="opt menu-choice" type="button" data-action="gacha">gacha rooms</button>
       </div>
     </div>
     <button class="opt menu-choice menu-leave" type="button" data-action="leave">leave</button>
@@ -38,12 +42,17 @@
   <section id="screen-create" class="screen tall" aria-label="create lobby">
     <div class="boxes">
       <div class="box dialogue">
-        <p class="caption">who is in your lobby</p>
         <p class="room-code" id="room-code"></p>
         <ul class="lobby">
           <li class="joined"><span class="dot"></span>p1 &mdash; joined</li>
           <li id="p2-slot" class="empty"><span class="dot"></span><span id="p2-text">p2 &mdash; not in lobby</span></li>
         </ul>
+        <div class="graze-pick" id="graze-pick">
+          <button class="gopt" type="button" data-graze="on">on</button>
+          <button class="gopt" type="button" data-graze="b">b</button>
+          <button class="gopt" type="button" data-graze="off">off</button>
+        </div>
+        <p class="vote-now" id="graze-now">graze: on</p>
       </div>
       <div class="menu-choices">
         <button class="opt menu-choice sel" type="button" data-action="start">start</button>
@@ -52,6 +61,14 @@
     </div>
   </section>
 
+
+  <section id="screen-chars" class="screen board" aria-label="characters">
+    <h1 class="title">characters</h1>
+    <div class="roster" id="char-roster"></div>
+    <div class="box options wide">
+      <button class="opt sel" type="button" data-action="menu">back to menu</button>
+    </div>
+  </section>
 
   <section id="screen-select" class="screen board" aria-label="character select">
     <h1 class="title">choose your character</h1>
@@ -93,7 +110,6 @@
         <span class="vtag">p1</span>
         <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img src="assets/rouxls.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img src="assets/king.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="kround" aria-label="k round theme"><img src="assets/kround.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img src="assets/lancer.jpg" alt=""></button>
         <button class="vopt both" type="button" data-theme="both">both</button>
       </div>
@@ -101,7 +117,6 @@
         <span class="vtag">p2</span>
         <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img src="assets/rouxls.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img src="assets/king.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="kround" aria-label="k round theme"><img src="assets/kround.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img src="assets/lancer.jpg" alt=""></button>
         <button class="vopt both" type="button" data-theme="both">both</button>
       </div>
@@ -118,6 +133,7 @@
     <div class="arena">
       <div class="fighter foe" id="fa">
         <div class="fsprite"></div>
+        <div class="ally-card" hidden><img alt=""><span></span></div>
         <div class="fmeta">
           <span class="fname">&mdash;</span>
           <div class="meter hp"><i></i></div>
@@ -139,6 +155,7 @@
       </div>
       <div class="fighter you" id="fb">
         <div class="fsprite"></div>
+        <div class="ally-card" hidden><img alt=""><span></span></div>
         <div class="fmeta">
           <span class="fname">&mdash;</span>
           <div class="meter hp"><i></i></div>
