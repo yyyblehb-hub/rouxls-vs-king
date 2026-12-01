@@ -30,6 +30,7 @@ const audio = (function () {
     vanish: "assets/vanish.mp3",
     jevil: "assets/themes/jevil.mp3",
     spit: "assets/jevil-shot.mp3",
+    gacha: "assets/gacha-click.m4a",
   };
 
   function playPath(el, path) {
@@ -84,6 +85,7 @@ const audio = (function () {
       THEMES.shoot,
       THEMES.vanish,
       THEMES.spit,
+      THEMES.gacha,
       THEMES.flash,
       THEMES.dig,
       THEMES.box,
@@ -396,6 +398,28 @@ const audio = (function () {
     }
   }
 
+  // the two lads in the gacha room: the small pair answers a semitone up
+  let gachaEl = null;
+
+  function gachaSound(higher) {
+    try {
+      const fresh = !gachaEl;
+      if (fresh) {
+        gachaEl = new Audio();
+        gachaEl.volume = 0.8;
+      }
+      gachaEl.playbackRate = higher ? 1.0595 : 1;
+      gachaEl.currentTime = 0;
+      if (fresh) playPath(gachaEl, THEMES.gacha);
+      else {
+        const played = gachaEl.play();
+        if (played && played.catch) played.catch(function () {});
+      }
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
   let laughEl = null;
 
   function laugh() {
@@ -487,6 +511,7 @@ const audio = (function () {
     laugh: laugh,
     shoot: shoot,
     spit: spit,
+    gacha: gachaSound,
     flash: flash,
     stopFlash: stopFlash,
     isUlt: function () {

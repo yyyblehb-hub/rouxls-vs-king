@@ -2656,3 +2656,99 @@ textarea {
   font-size: 8px;
   color: #ffffff;
 }
+
+/* ---------- gacha room ---------- */
+
+#screen-gacha {
+  padding: 0;
+}
+
+.gacha-room {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000000;
+}
+
+.gacha-room .gacha-bg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  image-rendering: pixelated;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* tiny back arrow, top left, out of the way of the room */
+.gacha-back {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  max-height: 34px;
+  min-width: 0;
+  max-width: 34px;
+  padding: 0;
+  margin: 0;
+  border: 2px solid var(--edge);
+  background: #000000;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* a pair is one tap: both lads flip to the other frame together */
+.guy-pair {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform: translateX(-50%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.guy-pair .guy {
+  display: block;
+  height: 100%;
+  width: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.guy-pair .guy.flip {
+  transform: scaleX(-1);
+}
+
+/* the two in the middle of the room */
+.guy-pair.big {
+  left: 46%;
+  bottom: 20%;
+  height: 15%;
+}
+
+/* the same two again, smaller, off to the side */
+.guy-pair.small {
+  left: 75%;
+  bottom: 38%;
+  height: 10%;
+}

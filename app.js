@@ -16,6 +16,7 @@ const screens = {
   menu: document.getElementById("screen-menu"),
   create: document.getElementById("screen-create"),
   chars: document.getElementById("screen-chars"),
+  gacha: document.getElementById("screen-gacha"),
   select: document.getElementById("screen-select"),
   ready: document.getElementById("screen-ready"),
   fight: document.getElementById("screen-fight"),
@@ -100,6 +101,40 @@ function addWin(player) {
 }
 
 paintWinCount();
+
+/* ---------- gacha room ---------- */
+
+// one room, two lads: it only opens once you have a win to your name
+const gacha = { frame: { "1": 1, "2": 1 } };
+
+function gachaUnlocked() {
+  return winsOf(readWins()) >= 1;
+}
+
+function paintGacha() {
+  document.querySelectorAll("#screen-gacha .guy-pair").forEach(function (pair) {
+    const id = pair.dataset.pair;
+    const src = gacha.frame[id] === 2 ? "assets/gacha-guy-2.png" : "assets/gacha-guy-1.png";
+    pair.querySelectorAll("img.guy").forEach(function (img) {
+      if (img.getAttribute("src") !== src) img.src = src;
+    });
+    pair.classList.toggle("is-on", gacha.frame[id] === 2);
+  });
+}
+
+// one tap flips both of a pair: they are the same lad from the same frame
+function clickPair(pair) {
+  const id = pair.dataset.pair;
+  gacha.frame[id] = gacha.frame[id] === 2 ? 1 : 2;
+  paintGacha();
+  if (audio && audio.gacha) audio.gacha(id === "2");
+}
+
+document.querySelectorAll("#screen-gacha .guy-pair").forEach(function (pair) {
+  pair.addEventListener("click", function () {
+    clickPair(pair);
+  });
+});
 
 /* thick down arrow: only shows while the menu has options below the fold */
 const menuMore = document.getElementById("menu-more");
@@ -699,7 +734,12 @@ function act(action) {
   }
   if (action === "characters") go("chars");
   if (action === "gacha") {
-    typeLine(codeLine(), "* coming soon");
+    if (!gachaUnlocked()) {
+      typeLine(codeLine(), "* locked - one win opens this room");
+      return;
+    }
+    paintGacha();
+    go("gacha");
     return;
   }
   if (action === "start") go("select");
