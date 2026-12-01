@@ -630,9 +630,17 @@ function startFight(theme) {
   fight.guard = 0;
   fight.lock = null;
   fight.tired = false;
-  fight.pacifyFor = null;
   fight.whirl = null;
   fight.devilDeal = false;
+  // the moment the fight with jevil starts, his enemy is handed pacify: it sits
+  // in the list from the first turn, greyed out until the knives are survived
+  const jevilSide =
+    state.picks.p1 === "jevil"
+      ? "p1"
+      : state.picks.p2 === "jevil"
+        ? "p2"
+        : null;
+  fight.pacifyFor = jevilSide ? otherOf(jevilSide) : null;
   fight.shield = null;
   fight.anyone = 0;
   fight.ally = null;
