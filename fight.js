@@ -14,6 +14,7 @@ const FIGHT_ATTACKS = {
       desc: "10s · drag the box once",
       duration: 10,
       rate: 1,
+      boxes: 10,
       make: makeDukes,
     },
     {
@@ -23,6 +24,7 @@ const FIGHT_ATTACKS = {
       desc: "5s · 5 tp every second",
       duration: 5,
       rate: 5,
+      boxes: 20,
       make: makeDukes,
     },
     {
@@ -47,8 +49,8 @@ const FIGHT_ATTACKS = {
       id: "rules",
       name: "true power of the rules",
       cost: 50,
-      desc: "ulti · three turns of anyone, then stone",
-      duration: 3,
+      desc: "ulti · five turns of anyone, then stone",
+      duration: 9,
       make: makeRules,
     },
     {
@@ -247,15 +249,6 @@ const FIGHT_ATTACKS = {
       make: makeRogue,
     },
     {
-      id: "bout",
-      name: "the bout",
-      cost: 20,
-      desc: "first to ten hits",
-      duration: 60,
-      kind: "box",
-      make: makeBox,
-    },
-    {
       id: "recruit",
       name: "recruit",
       cost: 30,
@@ -304,6 +297,7 @@ const fight = {
   turn: "p1",
   tp: { p1: 5, p2: 5 },
   hp: { p1: MAX_HP, p2: MAX_HP },
+  hpMax: { p1: MAX_HP, p2: MAX_HP },
   shield: null,
   ally: null,
   throws: 0,
@@ -322,6 +316,20 @@ function attackTime(def) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+// the ultimate doubles his health, so a max belongs to each side
+function maxHpOf(player) {
+  if (fight && fight.hpMax && fight.hpMax[player]) return fight.hpMax[player];
+  return MAX_HP;
+}
+
+// five turns, then the rules collect
+function stoneLine(player) {
+  if (!(fight.anyone > 0 && fight.anyoneOwner === player)) return "";
+  return (
+    " · " + fight.anyone + (fight.anyone === 1 ? " turn" : " turns") + " until stone"
+  );
 }
 
 function attackCost(def) {
@@ -489,6 +497,7 @@ function startFight(theme) {
   fight.turn = "p1";
   fight.tp = { p1: 5, p2: 5 };
   fight.hp = { p1: MAX_HP, p2: MAX_HP };
+  fight.hpMax = { p1: MAX_HP, p2: MAX_HP };
   fight.dug = false;
   fight.taunt = false;
   fight.guard = 0;
@@ -521,8 +530,9 @@ function paintFighter(prefix, player) {
 
   card.querySelector(".fname").textContent = character.name;
 
-  card.querySelector(".hpnum").textContent = fight.hp[player] + "/" + MAX_HP;
-  card.querySelector(".meter.hp i").style.width = (fight.hp[player] / MAX_HP) * 100 + "%";
+  const hpMax = maxHpOf(player);
+  card.querySelector(".hpnum").textContent = fight.hp[player] + "/" + hpMax;
+  card.querySelector(".meter.hp i").style.width = (fight.hp[player] / hpMax) * 100 + "%";
   card.querySelector(".tpnum").textContent = fight.tp[player] + "/" + MAX_TP + " tp";
   card.querySelector(".meter.tp i").style.width = (fight.tp[player] / MAX_TP) * 100 + "%";
 
@@ -581,7 +591,7 @@ function renderFight() {
     document.getElementById("fight-turn").textContent =
       characterOf(attacker).name + " is choosing";
     document.getElementById("attack-for").textContent =
-      "waiting for " + characterOf(attacker).name;
+      "waiting for " + characterOf(attacker).name + stoneLine(attacker);
 
     return;
   }
@@ -589,7 +599,13 @@ function renderFight() {
   document.getElementById("fight-turn").textContent =
     actor.name + " vs " + target.name;
   document.getElementById("attack-for").textContent =
-    actor.name + " — choose an attack (" + fight.tp[attacker] + "/" + MAX_TP + " tp)";
+    actor.name +
+    " — choose an attack (" +
+    fight.tp[attacker] +
+    "/" +
+    MAX_TP +
+    " tp)" +
+    stoneLine(attacker);
 
   let defs = FIGHT_ATTACKS[actor.id] || [];
   if (fight.anyone > 0 && fight.anyoneOwner === attacker) {
@@ -606,21 +622,6 @@ function renderFight() {
   }
 
   defs.forEach(function (def, index) {
-    // true power of the rules: the borrowed attacks are only ever his face
-    if (fight.anyone > 0 && fight.anyoneOwner === attacker && !def.act) {
-      const face = document.createElement("button");
-      face.type = "button";
-      face.className = "opt attack png-attack";
-      const img = document.createElement("img");
-      img.className = "png-face";
-      img.src = "assets/rouxls.jpg";
-      img.alt = "";
-      face.appendChild(img);
-      face.addEventListener("click", actNice);
-      list.appendChild(face);
-      return;
-    }
-
     const price = attackCost(def);
     const locked = lockedOut(attacker) && !def.act;
     const button = document.createElement("button");
@@ -639,7 +640,7 @@ function renderFight() {
 
     const desc = document.createElement("span");
     desc.className = "adesc";
-    desc.textContent = attackTime(def);
+    desc.textContent = def.desc || attackTime(def);
 
     button.appendChild(name);
     button.appendChild(cost);
@@ -667,7 +668,7 @@ function renderFight() {
 
     const desc = document.createElement("span");
     desc.className = "adesc";
-    desc.textContent = attackTime(THROW_DEF);
+    desc.textContent = THROW_DEF.desc || attackTime(THROW_DEF);
 
     thrown.appendChild(name);
     thrown.appendChild(cost);
@@ -751,16 +752,15 @@ function startAttack(def) {
 }
 
 function openSpectate(def, attacker, target) {
-  const stage = document.getElementById("ch-stage");
-  stage.className = "ch-stage ch-spectate";
-  stage.innerHTML = "";
+  // the watcher runs the very same minigame; its soul is driven by the other
+  // screen, so every dodge there is a dodge here
+  state.spectate = { def: def, attacker: attacker, target: target, timer: 0 };
+  screens.challenge.classList.add("spectating");
 
-  document.getElementById("ch-who").textContent = "you: " + def.name;
-  document.getElementById("ch-timer").textContent = def.duration.toFixed(1);
-  document.getElementById("ch-tp").textContent = fight.tp[attacker] + "/" + MAX_TP + " tp";
-  document.getElementById("ch-result").hidden = true;
-  document.getElementById("ch-result-line").textContent = "";
-  document.getElementById("ch-continue").hidden = true;
+  openChallenge(def, attacker, target, null, true);
+
+  const stage = document.getElementById("ch-stage");
+  stage.classList.add("ch-spectate");
 
   const label = document.createElement("p");
   label.className = "spectate-note";
@@ -770,25 +770,10 @@ function openSpectate(def, attacker, target) {
       : characterOf(target).name + " dodges " + def.name;
   stage.appendChild(label);
 
-  screens.challenge.classList.add("spectating");
-
-  const started = performance.now();
-  const timer = setInterval(function () {
-    if (!state.spectate) {
-      clearInterval(timer);
-      return;
-    }
-    const left = Math.max(0, def.duration - (performance.now() - started) / 1000);
-    document.getElementById("ch-timer").textContent = left.toFixed(1);
-    if (left <= 0) clearInterval(timer);
-  }, 100);
-
-  state.spectate = { def: def, attacker: attacker, target: target, timer: timer };
-  go("challenge");
+  document.getElementById("ch-continue").hidden = true;
 }
 
 function clearSpectate() {
-  if (state.spectate) clearInterval(state.spectate.timer);
   state.spectate = null;
   document.getElementById("ch-continue").hidden = false;
   screens.challenge.classList.remove("spectating");
@@ -808,7 +793,7 @@ function swirlZoom(target, done) {
   done();
 }
 
-function openChallenge(def, attacker, target, maker) {
+function openChallenge(def, attacker, target, maker, mirror) {
   const stage = document.getElementById("ch-stage");
   stage.className = "ch-stage";
   stage.innerHTML = "";
@@ -824,6 +809,8 @@ function openChallenge(def, attacker, target, maker) {
     last: 0,
     shown: "",
     ctrl: null,
+    mirror: !!mirror,
+    sent: 0,
   };
 
   state.mini = challenge;
@@ -840,7 +827,7 @@ function openChallenge(def, attacker, target, maker) {
   document.getElementById("ch-result-line").textContent = "";
   document.getElementById("ch-continue").hidden = false;
 
-  if (NET.online && !state.spectate && !suppressBroadcast && !def.localOnly) {
+  if (NET.online && !mirror && !state.spectate && !suppressBroadcast && !def.localOnly) {
     NET.send("challenge", {
       id: def.id,
       name: def.name,
@@ -864,6 +851,10 @@ function openChallenge(def, attacker, target, maker) {
       },
       attacker: attacker,
       target: target,
+      mirror: !!mirror,
+      def: def,
+      // the ultimate: every attack is his, and his own come in waves
+      empowered: !!(fight.anyone > 0 && fight.anyoneOwner === attacker),
     });
 
     challenge.last = performance.now();
@@ -886,9 +877,10 @@ function paintChallengeHud() {
   const target = challenge.target;
   const attacker = challenge.attacker;
   const hp = Math.max(0, fight.hp[target]);
-  const hpPercent = Math.round((hp / MAX_HP) * 100);
+  const hpMax = maxHpOf(target);
+  const hpPercent = Math.round((hp / hpMax) * 100);
   document.getElementById("hud-hp-label").textContent = characterOf(target).name;
-  document.getElementById("hud-hp-num").textContent = hp + "/" + MAX_HP + " hp";
+  document.getElementById("hud-hp-num").textContent = hp + "/" + hpMax + " hp";
   document.getElementById("hud-hp-fill").style.width = hpPercent + "%";
 
   // the bar on top belongs to whoever is being attacked: pain and grazes
@@ -913,7 +905,7 @@ function tickChallenge(timestamp) {
 
   if (challenge.ctrl && challenge.ctrl.tick) challenge.ctrl.tick(delta);
 
-  if (fight.hp.p1 <= 0 || fight.hp.p2 <= 0) {
+  if (!challenge.mirror && (fight.hp.p1 <= 0 || fight.hp.p2 <= 0)) {
     knockOut();
     return;
   }
@@ -929,6 +921,24 @@ function tickChallenge(timestamp) {
   if (text !== challenge.shown) {
     challenge.shown = text;
     document.getElementById("ch-tp").textContent = text;
+  }
+
+  // twenty times a second the player side says where the soul is and what it
+  // has left, so the other screen can draw the same dodge
+  if (NET.online && !challenge.mirror) {
+    challenge.sent += delta;
+    if (challenge.sent >= 0.05) {
+      challenge.sent = 0;
+      const soul = typeof liveSoul !== "undefined" ? liveSoul : null;
+      if (soul && soul.w > 0 && soul.h > 0) {
+        NET.send("soul", {
+          fx: soul.x / soul.w,
+          fy: soul.y / soul.h,
+          hp: fight.hp[challenge.target],
+          tp: fight.tp[challenge.target],
+        });
+      }
+    }
   }
 
   paintChallengeHud();
@@ -957,7 +967,7 @@ function endChallenge(result) {
 
   if (result.cheat) {
     gained = def.cost;
-    fight.hp[challenge.target] = MAX_HP;
+    fight.hp[challenge.target] = maxHpOf(challenge.target);
     line = "cancelled · " + def.cost + " tp refunded · hp full";
   } else if (def.rate) {
     gained = Math.min(
@@ -1043,6 +1053,7 @@ function endChallenge(result) {
 function netSnapshot(extra) {
   const snap = {
     hp: { p1: fight.hp.p1, p2: fight.hp.p2 },
+    hpMax: { p1: maxHpOf("p1"), p2: maxHpOf("p2") },
     tp: { p1: fight.tp.p1, p2: fight.tp.p2 },
     turn: fight.turn,
     lock: fight.lock,
@@ -1058,6 +1069,9 @@ function netSnapshot(extra) {
 
 function applyNet(message) {
   if (message.hp) fight.hp = { p1: message.hp.p1, p2: message.hp.p2 };
+  if (message.hpMax) {
+    fight.hpMax = { p1: message.hpMax.p1, p2: message.hpMax.p2 };
+  }
   if (message.tp) fight.tp = { p1: message.tp.p1, p2: message.tp.p2 };
   if (message.turn) fight.turn = message.turn;
   if (message.lock !== undefined) fight.lock = message.lock;
@@ -1074,6 +1088,15 @@ function closeChallenge() {
   if (!challenge) return;
   cancelAnimationFrame(challenge.raf);
   if (challenge.ctrl && challenge.ctrl.destroy) challenge.ctrl.destroy();
+
+  // the watcher's copy is scenery: the real result and state come over the wire
+  if (challenge.mirror) {
+    state.mini = null;
+    go("fight");
+    renderFight();
+    return;
+  }
+
   const after = challenge.def && challenge.def.after;
   state.mini = null;
   if (after) {
@@ -1176,7 +1199,25 @@ NET.on("result", function (message) {
 
   document.getElementById("ch-result-line").textContent = message.line || "";
   document.getElementById("ch-result").hidden = false;
+  // the mirror has usually closed by now: keep the fight screen honest
+  if (state.screen === "fight") renderFight();
 });
+
+// the player side's live dodge, drawn on the watcher's screen
+function applyRemoteSoul(message) {
+  const challenge = state.mini;
+  if (!challenge || !challenge.mirror) return;
+
+  const soul = typeof liveSoul !== "undefined" ? liveSoul : null;
+  if (soul) {
+    soul.remote = { fx: Number(message.fx) || 0, fy: Number(message.fy) || 0 };
+  }
+  if (typeof message.hp === "number") fight.hp[challenge.target] = message.hp;
+  if (typeof message.tp === "number") fight.tp[challenge.target] = message.tp;
+  paintChallengeHud();
+}
+
+NET.on("soul", applyRemoteSoul);
 
 NET.on("sync", function (message) {
   applyNet(message);
@@ -1261,34 +1302,21 @@ function renderWin(player) {
 function makeDukes(stage, api) {
   stage.classList.add("ch-dukes");
 
+  // doubled by attack: the ultimate throws ten boxes, the double duke twenty
+  const count = api.empowered ? Math.max(1, (api.def && api.def.boxes) || 1) : 1;
+
   const goal = document.createElement("div");
   goal.className = "duke-goal";
   stage.appendChild(goal);
 
-  const crate = document.createElement("img");
-  crate.className = "duke-box";
-  crate.src = "assets/crate.png";
-  crate.alt = "";
-  crate.draggable = false;
-  stage.appendChild(crate);
-
-  let x = 0;
-  let y = 0;
+  const boxes = [];
   let goalX = 0;
   let goalY = 0;
   let goalR = 40;
-  let dragId = null;
-  let offsetX = 0;
-  let offsetY = 0;
   let rounds = 0;
 
   function stageRect() {
     return stage.getBoundingClientRect();
-  }
-
-  function placeCrate() {
-    crate.style.left = x + "px";
-    crate.style.top = y + "px";
   }
 
   function placeGoal() {
@@ -1296,6 +1324,74 @@ function makeDukes(stage, api) {
     goal.style.top = goalY + "px";
     goal.style.width = goalR * 2 + "px";
     goal.style.height = goalR * 1.5 + "px";
+  }
+
+  function placeBox(box) {
+    box.el.style.left = box.x + "px";
+    box.el.style.top = box.y + "px";
+  }
+
+  function inGoal(box) {
+    const rect = box.el.getBoundingClientRect();
+    const area = stageRect();
+    const cx = rect.left + rect.width / 2 - area.left;
+    const cy = rect.top + rect.height / 2 - area.top;
+    return Math.hypot(cx - goalX, cy - goalY) < goalR * 1.15;
+  }
+
+  function addBox() {
+    const el = document.createElement("img");
+    el.className = "duke-box";
+    el.src = "assets/crate.png";
+    el.alt = "";
+    el.draggable = false;
+    stage.appendChild(el);
+
+    const box = { el: el, x: 0, y: 0, drag: null, ox: 0, oy: 0, gone: false };
+
+    el.addEventListener("pointerdown", function (event) {
+      if (api.isOver() || box.gone) return;
+      const rect = el.getBoundingClientRect();
+      box.drag = event.pointerId;
+      box.ox = event.clientX - (rect.left + rect.width / 2);
+      box.oy = event.clientY - (rect.top + rect.height / 2);
+      el.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    el.addEventListener("pointermove", function (event) {
+      if (box.drag !== event.pointerId) return;
+      const area = stageRect();
+      box.x = clamp(event.clientX - area.left - box.ox, 24, area.width - 24);
+      box.y = clamp(event.clientY - area.top - box.oy, 24, area.height - 24);
+      placeBox(box);
+    });
+
+    function release(event) {
+      if (box.drag !== event.pointerId) return;
+      box.drag = null;
+      if (!inGoal(box)) return;
+      box.gone = true;
+      el.style.display = "none";
+      rounds += 1;
+      goal.classList.add("hit");
+      window.setTimeout(function () {
+        goal.classList.remove("hit");
+      }, 220);
+      if (
+        boxes.every(function (other) {
+          return other.gone;
+        })
+      ) {
+        api.end({ win: true });
+      }
+    }
+
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+
+    boxes.push(box);
+    return box;
   }
 
   function newRound() {
@@ -1306,64 +1402,30 @@ function makeDukes(stage, api) {
 
     goalX = goalR + Math.random() * Math.max(1, w - goalR * 2);
     goalY = goalR + Math.random() * Math.max(1, h - goalR * 2.4);
-
-    let nx = w / 2;
-    let ny = h / 2;
-    let tries = 0;
-    do {
-      nx = clamp(90 + Math.random() * Math.max(1, w - 180), 44, Math.max(44, w - 44));
-      ny = clamp(44 + Math.random() * Math.max(1, h - 88), 40, Math.max(40, h - 40));
-      tries++;
-    } while (Math.hypot(nx - goalX, ny - goalY) < goalR * 3 && tries < 40);
-
-    x = nx;
-    y = ny;
     goal.classList.remove("hit");
-    placeCrate();
     placeGoal();
-  }
 
-  function onGoal() {
-    const rect = crate.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2 - stageRect().left;
-    const cy = rect.top + rect.height / 2 - stageRect().top;
-    return Math.hypot(cx - goalX, cy - goalY) < goalR * 1.1;
-  }
+    boxes.forEach(function (box) {
+      box.el.remove();
+    });
+    boxes.length = 0;
 
-  function onDown(event) {
-    if (api.isOver()) return;
-    const size = crate.getBoundingClientRect();
-    dragId = event.pointerId;
-    offsetX = event.clientX - (size.left + size.width / 2);
-    offsetY = event.clientY - (size.top + size.height / 2);
-    crate.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  }
+    // the single box keeps its old size; a crowd has to share the box
+    const size = count > 1 ? clamp(Math.min(w, h) * 0.16, 26, 74) : 0;
+    const margin = Math.max(26, size * 0.7);
 
-  function onMove(event) {
-    if (dragId !== event.pointerId) return;
-    const area = stageRect();
-    x = clamp(event.clientX - area.left - offsetX, 34, area.width - 34);
-    y = clamp(event.clientY - area.top - offsetY, 34, area.height - 34);
-    placeCrate();
+    for (let i = 0; i < count; i += 1) {
+      const box = addBox();
+      if (size) box.el.style.width = size + "px";
+      let tries = 0;
+      do {
+        box.x = margin + Math.random() * Math.max(1, w - margin * 2);
+        box.y = margin + Math.random() * Math.max(1, h - margin * 2);
+        tries += 1;
+      } while (Math.hypot(box.x - goalX, box.y - goalY) < goalR * 1.5 && tries < 30);
+      placeBox(box);
+    }
   }
-
-  function onUp(event) {
-    if (dragId !== event.pointerId) return;
-    dragId = null;
-    if (rounds > 0) return;
-    if (!onGoal()) return;
-    rounds = 1;
-    goal.classList.add("hit");
-    setTimeout(function () {
-      api.end({ win: true });
-    }, 260);
-  }
-
-  crate.addEventListener("pointerdown", onDown);
-  crate.addEventListener("pointermove", onMove);
-  crate.addEventListener("pointerup", onUp);
-  crate.addEventListener("pointercancel", onUp);
 
   newRound();
 
@@ -1372,7 +1434,12 @@ function makeDukes(stage, api) {
     report: function () {
       return { rounds: rounds };
     },
-    destroy: function () {},
+    destroy: function () {
+      boxes.forEach(function (box) {
+        box.el.remove();
+      });
+      boxes.length = 0;
+    },
   };
 }
 
@@ -1563,36 +1630,79 @@ function makeRules(stage, api) {
   // the whole soundtrack dies the moment he casts
   audio.stopMusic();
 
+  const owner = api.attacker;
+  const INTRO = 3;
+  const STEP = 1.1;
+
+  // one bang per rule, the card's own sound under every one of them
+  const RULES = [
+    "ROUXLS DOUBLED BY ATTACK!",
+    "ROUXLS DOUBLED BY HEALTH!",
+    "ROUXLS CAN NOW DO ANYONES ATTACK",
+    "ROUXLS HAS HARDER ATTACKS",
+    "5 TURNS.",
+  ];
+
   // the bang lands on the first frame of the light
   audio.flash();
+  let bang = flashbang("true power of the rules.");
 
-  const bang = flashbang("true power of the rules.");
-
-  const owner = api.attacker;
   let t = 0;
-  let fired = false;
+  let step = -1;
+  let done = false;
+
+  function finish() {
+    if (done) return;
+    done = true;
+    if (bang) bang.destroy();
+    audio.stopFlash();
+    audio.ult();
+
+    // five turns where every attack in the game is his to throw
+    fight.anyone = 5;
+    fight.anyoneOwner = owner;
+
+    // doubled by health
+    fight.hpMax = fight.hpMax || { p1: MAX_HP, p2: MAX_HP };
+    fight.hpMax[owner] = MAX_HP * 2;
+    fight.hp[owner] = Math.min(fight.hpMax[owner], fight.hp[owner] + MAX_HP);
+    if (typeof renderFight === "function") renderFight();
+
+    api.end({});
+  }
 
   return {
     tick: function (delta) {
-      if (fired) return;
+      if (done) return;
       t += delta;
-      // slow, blinding pulses
-      const pulse = (Math.sin(t * 1.15 - Math.PI / 2) + 1) / 2;
-      bang.sheet.style.opacity = String(Math.min(1, pulse * 1.2));
 
-      if (t >= 3) {
-        fired = true;
-        audio.stopFlash();
-        bang.destroy();
-        audio.ult();
-        // three turns where every attack in the game is his to throw
-        fight.anyone = 3;
-        fight.anyoneOwner = owner;
-        api.end({});
+      // the intro we already had: slow, blinding pulses
+      if (t < INTRO) {
+        const pulse = (Math.sin(t * 1.15 - Math.PI / 2) + 1) / 2;
+        bang.sheet.style.opacity = String(Math.min(1, pulse * 1.2));
+        return;
       }
+
+      const elapsed = t - INTRO;
+      const index = Math.floor(elapsed / STEP);
+      if (index >= RULES.length) {
+        finish();
+        return;
+      }
+
+      // every new rule is its own flashbang, with the card's bang again
+      if (index !== step) {
+        step = index;
+        if (bang) bang.destroy();
+        audio.flash();
+        bang = flashbang(RULES[index]);
+      }
+
+      const within = elapsed - index * STEP;
+      bang.sheet.style.opacity = String(clamp(1.1 - within * 0.5, 0.65, 1));
     },
     destroy: function () {
-      bang.destroy();
+      if (bang) bang.destroy();
     },
   };
 }
@@ -2657,20 +2767,34 @@ function showChatBubble(slot, text) {
   }, 4200);
 }
 
+// a red ! beside the chat button while something is waiting to be read
+function setChatPing(on) {
+  const ping = document.getElementById("chat-ping");
+  if (!ping) return;
+  ping.hidden = !on;
+}
+
 function openChat(open) {
   const panel = document.getElementById("chat-panel");
   const input = document.getElementById("chat-input");
   if (!panel) return;
   panel.hidden = !open;
-  if (open) input.focus();
-  else input.blur();
+  if (open) {
+    setChatPing(false);
+    input.focus();
+  } else {
+    input.blur();
+  }
 }
 
 function updateChatButton() {
   const button = document.getElementById("chat-btn");
   if (!button) return;
   button.hidden = !NET.online;
-  if (!NET.online) openChat(false);
+  if (!NET.online) {
+    setChatPing(false);
+    openChat(false);
+  }
 }
 
 function sendChat() {
@@ -2710,4 +2834,8 @@ NET.on("chat", function (message) {
   const slot = NET.other();
   appendChatLine(slot, text);
   showChatBubble(slot, text);
+
+  // the badge is the nudge: it stays until the panel is opened
+  const panel = document.getElementById("chat-panel");
+  if (!panel || panel.hidden) setChatPing(true);
 });

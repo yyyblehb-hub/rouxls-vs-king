@@ -1066,6 +1066,13 @@ body {
   line-height: 1.7;
 }
 
+/* the watcher only watches: nothing on its copy of the minigame answers a tap */
+#screen-challenge.spectating .ch-stage,
+#screen-challenge.spectating .ch-stage *,
+#screen-challenge.spectating .spectate-note {
+  pointer-events: none !important;
+}
+
 .spectate-note {
   position: absolute;
   inset: 0;
@@ -2020,6 +2027,27 @@ textarea {
 .chat-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* unread chat: a red ! pinned to the chat button */
+.chat-ping {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  border-radius: 9px;
+  background: #ff2b2b;
+  color: #000;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+.chat-ping[hidden] {
+  display: none;
 }
 
 .chat-panel {

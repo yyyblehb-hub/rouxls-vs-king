@@ -74,17 +74,26 @@ function saveWins(wins) {
   }
 }
 
+// the tally is yours alone: whoever is holding this phone (p1 offline)
+function mySide() {
+  if (typeof NET !== "undefined" && NET.online && NET.mine()) return NET.mine();
+  return "p1";
+}
+
+function winsOf(wins) {
+  return wins[mySide()] || 0;
+}
+
 function paintWinCount() {
   const el = document.getElementById("win-count");
   if (!el) return;
-  const wins = readWins();
-  el.textContent = "wins · p1 " + wins.p1 + " — p2 " + wins.p2;
+  el.textContent = "wins: " + winsOf(readWins());
 }
 
 function addWin(player) {
+  if (player !== mySide()) return;
   const wins = readWins();
-  if (player === "p2") wins.p2 += 1;
-  else wins.p1 += 1;
+  wins[mySide()] += 1;
   saveWins(wins);
   paintWinCount();
 }

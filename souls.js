@@ -565,8 +565,14 @@ function soulCanDig() {
   return !!(typeof fight !== "undefined" && fight && fight.dug);
 }
 
+// the soul on screen right now, so the fight can tell the other device where
+// it is and, on the watching side, drive it from there
+var liveSoul = null;
+
 function createSoulBox(stage, api, options) {
   const opts = options || {};
+  // the watcher never plays: its soul is moved by the other screen
+  const mirror = !!(api && api.mirror);
   const box = document.createElement("div");
   box.className = "sb-box";
   box.style.inset = (opts.pad || 0.06) * 100 + "%";
@@ -617,7 +623,11 @@ function createSoulBox(stage, api, options) {
     flash: 0,
     drag: null,
     keys: [],
+    mirror: mirror,
+    remote: null,
   };
+
+  liveSoul = soul;
 
   soul.measure = function () {
     const rect = box.getBoundingClientRect();
@@ -733,6 +743,17 @@ function createSoulBox(stage, api, options) {
   }
 
   soul.tick = function (delta) {
+    if (mirror) {
+      const remote = soul.remote;
+      if (remote) {
+        soul.x = clamp(remote.fx * soul.w, soul.R, Math.max(soul.R, soul.w - soul.R));
+        soul.y = clamp(remote.fy * soul.h, soul.R, Math.max(soul.R, soul.h - soul.R));
+      }
+      soul.flash = Math.max(0, soul.flash - delta);
+      soul.draw();
+      return;
+    }
+
     let mx = 0;
     let my = 0;
     if (soul.keys.indexOf("arrowleft") >= 0 || soul.keys.indexOf("a") >= 0) mx -= 1;
@@ -780,6 +801,7 @@ function createSoulBox(stage, api, options) {
 
   soul.destroy = function () {
     leaveHole();
+    if (liveSoul === soul) liveSoul = null;
     stage.removeEventListener("pointerdown", onDown);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
@@ -789,12 +811,14 @@ function createSoulBox(stage, api, options) {
     window.removeEventListener("resize", onResize);
   };
 
-  stage.addEventListener("pointerdown", onDown);
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", onUp);
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
+  if (!mirror) {
+    stage.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+  }
   window.addEventListener("resize", onResize);
 
   requestAnimationFrame(function () {
@@ -938,6 +962,7 @@ function makeLaser(stage, api) {
   let contact = 0;
   let drain = 0;
   let damage = 0;
+  let dragId = null;
 
   function aim() {
     tx = soul.w * (0.12 + Math.random() * 0.76);
@@ -976,13 +1001,15 @@ function makeLaser(stage, api) {
 
   function tick(delta) {
     t += delta;
-    retarget -= delta;
-    if (retarget <= 0) aim();
+    if (dragId === null) {
+      retarget -= delta;
+      if (retarget <= 0) aim();
 
-    const speed = Math.min(soul.w, soul.h) * 0.6;
-    const angle = Math.atan2(ty - dy, tx - dx);
-    dx = clamp(dx + Math.cos(angle) * speed * delta, 0, soul.w);
-    dy = clamp(dy + Math.sin(angle) * speed * delta, 0, soul.h);
+      const speed = Math.min(soul.w, soul.h) * 0.6;
+      const angle = Math.atan2(ty - dy, tx - dx);
+      dx = clamp(dx + Math.cos(angle) * speed * delta, 0, soul.w);
+      dy = clamp(dy + Math.sin(angle) * speed * delta, 0, soul.h);
+    }
     dot.style.transform = "translate(" + (dx - 4) + "px," + (dy - 4) + "px)";
 
     // the flashlight stays put — only its beam turns to follow the red dot
@@ -1032,6 +1059,43 @@ function makeLaser(stage, api) {
     }
   }
 
+  // the dot itself can be grabbed and pulled around: hold it and the pointer
+  // stops wandering, let go and it carries on aiming on its own
+  function dotPoint(event) {
+    const rect = soul.box.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  function onDotDown(event) {
+    if (api.isOver()) return;
+    const point = dotPoint(event);
+    const reach = Math.max(30, soul.R * 2.4);
+    if (Math.hypot(point.x - dx, point.y - dy) > reach) return;
+    dragId = event.pointerId;
+    event.stopPropagation();
+    event.preventDefault();
+  }
+
+  function onDotMove(event) {
+    if (dragId !== event.pointerId) return;
+    const point = dotPoint(event);
+    dx = clamp(point.x, 0, soul.w);
+    dy = clamp(point.y, 0, soul.h);
+    dot.style.transform = "translate(" + (dx - 4) + "px," + (dy - 4) + "px)";
+    event.preventDefault();
+  }
+
+  function onDotUp(event) {
+    if (dragId !== event.pointerId) return;
+    dragId = null;
+    aim();
+  }
+
+  stage.addEventListener("pointerdown", onDotDown, true);
+  window.addEventListener("pointermove", onDotMove, true);
+  window.addEventListener("pointerup", onDotUp, true);
+  window.addEventListener("pointercancel", onDotUp, true);
+
   const onResize = function () {
     fit();
   };
@@ -1045,6 +1109,10 @@ function makeLaser(stage, api) {
     },
     destroy: function () {
       window.removeEventListener("resize", onResize);
+      stage.removeEventListener("pointerdown", onDotDown, true);
+      window.removeEventListener("pointermove", onDotMove, true);
+      window.removeEventListener("pointerup", onDotUp, true);
+      window.removeEventListener("pointercancel", onDotUp, true);
       soul.destroy();
     },
   };
