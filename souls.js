@@ -877,20 +877,27 @@ function makeDuck(stage, api) {
     duck.dataset.h = width * 0.95;
   }
 
-  function touching() {
+  function gapToDuck() {
     const w = Number(duck.dataset.w) || 0;
     const h = Number(duck.dataset.h) || 0;
     const x = Number(duck.dataset.x) || 0;
     const y = Number(duck.dataset.y) || 0;
     const nx = clamp(soul.x, x, x + w);
     const ny = clamp(soul.y, y, y + h);
-    return Math.hypot(soul.x - nx, soul.y - ny) < soul.R * 0.95;
+    return Math.hypot(soul.x - nx, soul.y - ny);
+  }
+
+  function touching() {
+    return gapToDuck() < soul.R * 0.95;
   }
 
   function tick(delta) {
     t += delta;
     place();
     soul.tick(delta);
+
+    // hovering around the duck without touching it grazes
+    if (!hit) grazeFeed(delta, gapToDuck() < soul.R + 18);
 
     if (!hit && touching()) {
       hit = true;
@@ -1054,6 +1061,21 @@ function makeLaser(stage, api) {
 
     soul.tick(delta);
 
+    // the dot and the junk it drags graze as they pass
+    if (!touches()) {
+      let near = Math.hypot(soul.x - dx, soul.y - dy) < soul.R + 7 + 16;
+      if (!near) {
+        near = props.some(function (prop) {
+          const w = prop.size;
+          const h = prop.size * 0.8;
+          const nx = clamp(soul.x, prop.x - w / 2, prop.x + w / 2);
+          const ny = clamp(soul.y, prop.y - h / 2, prop.y + h / 2);
+          return Math.hypot(soul.x - nx, soul.y - ny) < soul.R + 16;
+        });
+      }
+      grazeFeed(delta, near);
+    }
+
     if (t > 0.9 && touches()) {
       contact += delta;
       drain += delta;
@@ -1193,6 +1215,11 @@ function makeStomps(stage, api, opts) {
       if (foot.phase === "fall") {
         const p = Math.min(1, foot.t / FALL);
         foot.boot.style.transform = "translate(-50%," + (-112 + p * 112) + "%)";
+        // the air just beside a falling boot grazes
+        grazeFeed(
+          delta,
+          soul.x > foot.x - soul.R - 22 && soul.x < foot.x + foot.w + soul.R + 22
+        );
         if (p >= 1) {
           if (soul.x > foot.x - soul.R && soul.x < foot.x + foot.w + soul.R) {
             hits += 1;
@@ -1385,13 +1412,15 @@ function makeWires(stage, api, opts) {
       }
     }
 
+    let grazeNear = false;
+
     if (grace <= 0) {
       for (let i = 0; i < heads.length; i += 1) {
         const head = heads[i];
-        if (
-          Math.hypot(soul.x - head.x, soul.y - head.y) <
-          bodyRadius(head) + soul.R * 0.5
-        ) {
+        const reach = bodyRadius(head) + soul.R * 0.5;
+        const gap = Math.hypot(soul.x - head.x, soul.y - head.y);
+        if (gap < reach + 20) grazeNear = true;
+        if (gap < reach) {
           bodyDrain += delta;
           if (bodyDrain >= 0.45) {
             bodyDrain = 0;
@@ -1411,7 +1440,9 @@ function makeWires(stage, api, opts) {
       shot.el.style.left = shot.x + "px";
       shot.el.style.top = shot.y + "px";
 
-      if (!shot.dead && Math.hypot(soul.x - shot.x, soul.y - shot.y) < soul.R + 7) {
+      const shotGap = Math.hypot(soul.x - shot.x, soul.y - shot.y);
+      if (!shot.dead && shotGap < soul.R + 7 + 16) grazeNear = true;
+      if (!shot.dead && shotGap < soul.R + 7) {
         shot.dead = true;
         hits += 1;
         soul.hurt(2);
@@ -1425,6 +1456,9 @@ function makeWires(stage, api, opts) {
         shots.splice(i, 1);
       }
     }
+
+    // brushing a bullet or a head without being hit feeds tp
+    grazeFeed(delta, grazeNear);
   }
 
   return {

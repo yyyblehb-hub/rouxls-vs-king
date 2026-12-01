@@ -332,6 +332,41 @@ function stoneLine(player) {
   );
 }
 
+// rapid graze: sitting just outside a hurtbox feeds tp, five tp every three
+// seconds, in every attack that has something to brush against
+var grazePool = 0;
+
+function grazeFeed(delta, near) {
+  if (!near) {
+    grazePool = 0;
+    return;
+  }
+
+  const challenge = state.mini;
+  if (!challenge || challenge.mirror || challenge.over) {
+    grazePool = 0;
+    return;
+  }
+
+  const mode = (typeof state !== "undefined" && state.graze) || "on";
+  const taunted = !!(fight && fight.taunt);
+  if (mode === "off" && !taunted) return;
+
+  grazePool += delta;
+  if (grazePool < 0.6) return;
+  grazePool -= 0.6;
+
+  function pay(player) {
+    if (!player) return;
+    fight.tp[player] = Math.min(MAX_TP, fight.tp[player] + 1);
+  }
+
+  if (mode !== "off") pay(challenge.target);
+  if (mode === "on") pay(challenge.attacker);
+  if (taunted) pay(kingSide());
+  paintChallengeHud();
+}
+
 function attackCost(def) {
   if (def.id === "recruit") {
     const steps = [30, 60, 100];
@@ -2232,27 +2267,10 @@ function makeChainmail(stage, api, options) {
     }
   }
 
-  // grazing: brushing a hitbox without being hit feeds tp
+  // grazing: brushing a hitbox without being hit feeds tp, at the same
+  // steady five tp every three seconds as everywhere else
   function grazeTick(delta, touching) {
-    grazeAcc = Math.max(0, grazeAcc - delta);
-    if (!touching) return;
-    const mode = (typeof state !== "undefined" && state.graze) || "on";
-    const taunted = !!(fight && fight.taunt);
-    if (grazeAcc > 0) return;
-    if (mode === "off" && !taunted) return;
-    grazeAcc = 0.14;
-
-    const paid = {};
-    function pay(player) {
-      if (!player || paid[player]) return;
-      paid[player] = 1;
-      fight.tp[player] = Math.min(MAX_TP, fight.tp[player] + 1);
-    }
-
-    if (mode !== "off") pay(api.target);
-    if (mode === "on") pay(api.attacker);
-    if (taunted) pay(kingSide());
-    paintChallengeHud();
+    grazeFeed(delta, touching);
   }
 
   function resize() {
