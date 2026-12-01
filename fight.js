@@ -332,6 +332,13 @@ function stoneLine(player) {
   );
 }
 
+// nobody gets stranded on zero: whoever's turn it is starts with at least 5 tp
+function payTurnFloor() {
+  const player = fight && fight.turn;
+  if (!player) return;
+  if (fight.tp[player] < 5) fight.tp[player] = 5;
+}
+
 // rapid graze: sitting just outside a hurtbox feeds tp, five tp every three
 // seconds, in every attack that has something to brush against
 var grazePool = 0;
@@ -736,6 +743,7 @@ function actNice() {
   }
 
   fight.turn = otherOf(attacker);
+  payTurnFloor();
   go("fight");
   if (NET.online) NET.send("next", netSnapshot());
 }
@@ -1175,6 +1183,7 @@ function closeChallenge() {
   } else {
     fight.turn = otherOf(challenge.attacker);
   }
+  payTurnFloor();
   go("fight");
 
   if (NET.online) NET.send("next", netSnapshot());
