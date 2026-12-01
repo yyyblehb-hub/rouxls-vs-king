@@ -115,8 +115,13 @@ body {
   opacity: 0;
 }
 
-/* tem's shop is 640x240, so the frame reshapes to keep the whole art visible */
+/* tem shop is 703x263, so the frame reshapes to keep the whole art visible */
 #screen-menu .stage.shop-2 {
+  aspect-ratio: 703 / 263;
+}
+
+/* her rich stall is 640x240 */
+#screen-menu .stage.shop-2.shop-rich {
   aspect-ratio: 640 / 240;
 }
 

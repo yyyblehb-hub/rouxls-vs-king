@@ -235,7 +235,12 @@ function showShop(which) {
   const image = document.getElementById("shop-image");
   if (!stage || !video || !image) return;
   const tem = which === "tem";
+  // before your first win she has her old stall; after it, the money one
+  const rich = tem && winsOf(readWins()) >= 1;
+  const art = rich ? "assets/shop-rich.webp" : "assets/shop2.webp";
   stage.classList.toggle("shop-2", tem);
+  stage.classList.toggle("shop-rich", rich);
+  if (image.getAttribute("src") !== art) image.src = art;
   video.classList.toggle("is-hidden", tem);
   image.classList.toggle("is-hidden", !tem);
   if (tem) {
