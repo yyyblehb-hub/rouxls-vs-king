@@ -1073,6 +1073,13 @@ body {
   pointer-events: none !important;
 }
 
+/* chainmail ii / royal execution: the box is hauled on king's own screen */
+#screen-challenge.spectating .ch-stage.cm-king-drag,
+#screen-challenge.spectating .ch-stage.cm-king-drag * {
+  pointer-events: auto !important;
+  cursor: grab;
+}
+
 .spectate-note {
   position: absolute;
   inset: 0;

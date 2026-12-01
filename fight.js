@@ -1263,6 +1263,13 @@ function applyRemoteSoul(message) {
 
 NET.on("soul", applyRemoteSoul);
 
+// king hauls the chainmail box from his own phone
+NET.on("box", function (message) {
+  const challenge = state.mini;
+  if (!challenge || !challenge.ctrl || !challenge.ctrl.remoteBox) return;
+  challenge.ctrl.remoteBox(Number(message.fx) || 0, Number(message.fy) || 0);
+});
+
 NET.on("sync", function (message) {
   applyNet(message);
   if (!state.spectate && state.screen === "fight") renderFight();
@@ -2113,6 +2120,11 @@ function makeChainmail(stage, api, options) {
   let grazeAcc = 0;
   const spadeDamage = 2;
   const canDrag = opts.drag !== false;
+  const mirror = !!api.mirror;
+  // the box is king's to haul: online, only his phone drags it and every move is
+  // sent over to the dodger's copy. offline there is just the one screen.
+  const kingDrags = canDrag && mirror && NET.online;
+  const localDrag = canDrag && !NET.online;
 
   // dig! dig! dig! leaves lancer as the dig sprite with holes round the box
   const dug = !!(fight && fight.dug);
@@ -2129,6 +2141,7 @@ function makeChainmail(stage, api, options) {
   const zoom = narrow ? 0.72 : 1;
 
   stage.classList.add("ch-cm");
+  if (kingDrags) stage.classList.add("cm-king-drag");
 
   document.getElementById("ch-note").textContent = "";
 
@@ -2432,6 +2445,17 @@ function makeChainmail(stage, api, options) {
     if (api.isOver()) return;
     const point = pointOf(event);
 
+    // king's phone: the whole screen grabs the box, nowhere is a miss
+    if (kingDrags) {
+      boxDrag = {
+        id: event.pointerId,
+        dx: point.x - boxX,
+        dy: point.y - boxY,
+      };
+      event.preventDefault();
+      return;
+    }
+
     if (
       point.x > heartX - HEART_R - 12 &&
       point.x < heartX + HEART_R + 12 &&
@@ -2444,7 +2468,7 @@ function makeChainmail(stage, api, options) {
     }
 
     if (
-      canDrag &&
+      localDrag &&
       point.x > boxX &&
       point.x < boxX + boxW &&
       point.y > boxY &&
@@ -2476,13 +2500,41 @@ function makeChainmail(stage, api, options) {
   }
 
   function onUp(event) {
-    if (boxDrag && boxDrag.id === event.pointerId) boxDrag = null;
+    if (boxDrag && boxDrag.id === event.pointerId) {
+      boxDrag = null;
+      // the finger lifts: send the exact spot, throttling must not lose it
+      if (kingDrags) sendBox(true);
+    }
     if (heartDrag === event.pointerId) heartDrag = null;
   }
 
+  function sendBox(force) {
+    if (!kingDrags || !NET.online) return;
+    const maxX = Math.max(0, worldW - boxW);
+    const maxY = Math.max(0, worldH - boxH);
+    const stamp = performance.now();
+    if (!force && sendBox.sent && stamp - sendBox.sent < 33) return;
+    sendBox.sent = stamp;
+    NET.send("box", {
+      fx: maxX ? boxX / maxX : 0,
+      fy: maxY ? boxY / maxY : 0,
+    });
+  }
+
   function moveBox(nextX, nextY) {
-    nextX = clamp(nextX, 0, worldW - boxW);
-    nextY = clamp(nextY, 0, worldH - boxH);
+    const maxX = Math.max(0, worldW - boxW);
+    const maxY = Math.max(0, worldH - boxH);
+    nextX = clamp(nextX, 0, maxX);
+    nextY = clamp(nextY, 0, maxY);
+
+    // king's phone only: haul the box and tell the dodger's copy where it is
+    if (kingDrags) {
+      boxX = nextX;
+      boxY = nextY;
+      sendBox(false);
+      draw();
+      return;
+    }
 
     const jump = Math.hypot(nextX - boxX, nextY - boxY);
     boxX = nextX;
@@ -2736,6 +2788,13 @@ function makeChainmail(stage, api, options) {
     tick: tick,
     report: function () {
       return { hits: hits, damage: damage };
+    },
+    // the dodger's screen takes king's box position and keeps it honest
+    remoteBox: function (fx, fy) {
+      if (mirror || !NET.online || api.isOver()) return;
+      const maxX = Math.max(0, worldW - boxW);
+      const maxY = Math.max(0, worldH - boxH);
+      moveBox((Number(fx) || 0) * maxX, (Number(fy) || 0) * maxY);
     },
     destroy: function () {
       window.removeEventListener("resize", resize);
