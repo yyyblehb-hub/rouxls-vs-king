@@ -115,9 +115,9 @@ body {
   opacity: 0;
 }
 
-/* tem shop is 703x263, so the frame reshapes to keep the whole art visible */
+/* tem's shop is 640x240, so the frame reshapes to keep the whole art visible */
 #screen-menu .stage.shop-2 {
-  aspect-ratio: 703 / 263;
+  aspect-ratio: 640 / 240;
 }
 
 .boxes {
@@ -2725,6 +2725,9 @@ textarea {
   cursor: pointer;
   transform: translateX(-50%);
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
 }
 
 .guy-pair .guy {
@@ -2740,15 +2743,16 @@ textarea {
 }
 
 /* the two in the middle of the room */
+/* feet on the wooden stage floor, not in the air */
 .guy-pair.big {
-  left: 46%;
-  bottom: 20%;
+  left: 48%;
+  bottom: 36%;
   height: 15%;
 }
 
 /* the same two again, smaller, off to the side */
 .guy-pair.small {
-  left: 75%;
-  bottom: 38%;
+  left: 73%;
+  bottom: 45%;
   height: 10%;
 }

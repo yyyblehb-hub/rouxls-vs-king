@@ -130,11 +130,42 @@ function clickPair(pair) {
   if (audio && audio.gacha) audio.gacha(id === "2");
 }
 
-document.querySelectorAll("#screen-gacha .guy-pair").forEach(function (pair) {
-  pair.addEventListener("click", function () {
+// a tap has to land right away: pointerdown fires on touch without the
+// browser waiting to see if it was half of a double tap
+const guyPairs = document.querySelectorAll("#screen-gacha .guy-pair");
+
+guyPairs.forEach(function (pair) {
+  pair.addEventListener("pointerdown", function (event) {
+    event.preventDefault();
+    clickPair(pair);
+  });
+  pair.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
     clickPair(pair);
   });
 });
+
+// both frames sit ready in memory, so the first tap is not waiting on a download
+["assets/gacha-guy-1.png", "assets/gacha-guy-2.png"].forEach(function (src) {
+  const warm = new Image();
+  warm.src = src;
+});
+
+let gachaFade = 0;
+
+// stepping into the room swallows the stall's music, then lets it back in
+function gachaMusic(on) {
+  window.clearTimeout(gachaFade);
+  if (on) {
+    audio.fadeMusic(0, 600);
+    gachaFade = window.setTimeout(function () {
+      audio.fadeMusic(0.45, 1600);
+    }, 900);
+  } else {
+    audio.fadeMusic(0.45, 300);
+  }
+}
 
 /* thick down arrow: only shows while the menu has options below the fold */
 const menuMore = document.getElementById("menu-more");
@@ -156,17 +187,74 @@ if (menuMore && menuScreen) {
   });
 }
 
+/* ---------- the two shopkeepers ---------- */
+
+// one talks quiet and wistful, the other is a temmie: every line they say
+// keeps the same voice as the welcome they greet you with
+const SHOP = {
+  sunset: {
+    welcome: "* The sunset... It's breathtaking, isn't it?",
+    codeAsk: "* A code...? You have one of those?",
+    codeShort: "* That's not whole yet... a code needs four.",
+    knocking: function (code) {
+      return "* Knocking on " + code + "... let's see who answers.";
+    },
+    noRoom: "* Nobody answered... there's no room like that.",
+    gacha: "* That room stays shut... come back once you've won one.",
+  },
+  tem: {
+    welcome: function () {
+      // she made bank off your first win
+      return winsOf(readWins()) >= 1 ? "* i rich now." : "* Hoi... Welcom to.... Col tem Geym!!!!";
+    },
+    codeAsk: "* Giv Cod=God... Jfhshg",
+    codeShort: "* COD 2 SMOL!!! tem need 4... 4!!!!",
+    knocking: function (code) {
+      return "* nok nok on " + code + "!!! tem bein door now...";
+    },
+    noRoom: "* NUUU!!! no room... tem sad now...",
+    gacha: "* LOKD!!!! u need 1 WIN first... then tem open... promise!!!",
+  },
+};
+
+function temShop() {
+  const stage = document.querySelector("#screen-menu .stage");
+  return !!(stage && stage.classList.contains("shop-2"));
+}
+
+function shopSays(key, arg) {
+  const voice = SHOP[temShop() ? "tem" : "sunset"];
+  const line = voice[key] || voice.welcome;
+  return typeof line === "function" ? line(arg) : line;
+}
+
+// whichever stall is standing behind the menu right now
+function showShop(which) {
+  const stage = document.querySelector("#screen-menu .stage");
+  const video = document.getElementById("shop-video");
+  const image = document.getElementById("shop-image");
+  if (!stage || !video || !image) return;
+  const tem = which === "tem";
+  stage.classList.toggle("shop-2", tem);
+  video.classList.toggle("is-hidden", tem);
+  image.classList.toggle("is-hidden", !tem);
+  if (tem) {
+    video.pause();
+  } else {
+    video.muted = true;
+    const p = video.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+}
+
 function enter(name) {
   if (name === "menu") {
     paintWinCount();
     selectOption("menu", 0);
-    typeLine(document.getElementById("menu-line"), "* The sunset... It's breathtaking, isn't it?");
-    const shop = document.getElementById("shop-video");
-    if (shop) {
-      shop.muted = true;
-      const p = shop.play();
-      if (p && p.catch) p.catch(function () {});
-    }
+    gachaMusic(false);
+    // once you have a win, temmie's stall is the one you walk back into
+    showShop(winsOf(readWins()) >= 1 ? "tem" : "sunset");
+    typeLine(document.getElementById("menu-line"), shopSays("welcome"));
   }
   if (name === "create") {
     selectOption("create", 0);
@@ -186,9 +274,16 @@ function enter(name) {
     renderThemeVote();
   }
   if (name === "fight") renderFight();
+  if (name === "gacha") gachaMusic(true);
 
   if (name === "win") return;
-  if (name === "fight" || name === "challenge") audio.fight(state.fightTheme || "alt");
+  if (name === "fight" || name === "challenge") {
+    audio.fight(state.fightTheme || "alt");
+    return;
+  }
+  // the room keeps whatever the stall had playing, just ducked and lifted
+  if (name === "gacha") return;
+  if (name === "menu" && temShop()) audio.shop();
   else audio.menu();
 }
 
@@ -281,20 +376,20 @@ async function joinRoom(raw) {
   const code = String(raw || "").trim().toUpperCase();
   const line = codeLine();
   if (code.length < 4) {
-    line.textContent = "* that code is too short.";
+    typeLine(line, shopSays("codeShort"));
     return;
   }
   if (code === TEST_ROOM) {
     openTestRoom();
     return;
   }
-  line.textContent = "* knocking on " + code + "…";
+  typeLine(line, shopSays("knocking", code));
   try {
     await NET.connect(code);
     state.room = code;
     startSelect();
   } catch (error) {
-    line.textContent = "* " + (error.message || "no room with that code");
+    typeLine(line, shopSays("noRoom"));
   }
 }
 
@@ -678,33 +773,20 @@ let shopFading = false;
 
 function nextShopkeeper() {
   const stage = document.querySelector("#screen-menu .stage");
-  const video = document.getElementById("shop-video");
-  const image = document.getElementById("shop-image");
   const fade = document.getElementById("screen-fade");
-  if (!stage || !video || !image || !fade || shopFading) return;
+  if (!stage || !fade || shopFading) return;
 
   shopFading = true;
   fade.classList.add("is-on");
 
   setTimeout(function () {
-    const second = stage.classList.toggle("shop-2");
-    video.classList.toggle("is-hidden", second);
-    image.classList.toggle("is-hidden", !second);
+    const second = !temShop();
+    showShop(second ? "tem" : "sunset");
 
-    typeLine(
-      document.getElementById("menu-line"),
-      second ? "* Hoi... Welcom to.... Col tem Geym!!!!" : "* The sunset... It's breathtaking, isn't it?"
-    );
+    typeLine(document.getElementById("menu-line"), shopSays("welcome"));
 
-    if (second) {
-      video.pause();
-      audio.shop();
-    } else {
-      audio.menu();
-      video.muted = true;
-      const p = video.play();
-      if (p && p.catch) p.catch(function () {});
-    }
+    if (second) audio.shop();
+    else audio.menu();
 
     setTimeout(function () {
       fade.classList.remove("is-on");
@@ -735,7 +817,7 @@ function act(action) {
   if (action === "characters") go("chars");
   if (action === "gacha") {
     if (!gachaUnlocked()) {
-      typeLine(codeLine(), "* locked - one win opens this room");
+      typeLine(codeLine(), shopSays("gacha"));
       return;
     }
     paintGacha();
@@ -803,21 +885,12 @@ function act(action) {
     joinRoom(input.value);
   });
 
-  function shopLine(tem) {
-    return tem ? "* Hoi... Welcom to.... Col tem Geym!!!!" : "* The sunset... It's breathtaking, isn't it?";
-  }
-
-  function temShop() {
-    const stage = document.querySelector("#screen-menu .stage");
-    return !!(stage && stage.classList.contains("shop-2"));
-  }
-
   input.addEventListener("focus", function () {
-    typeLine(codeLine(), temShop() ? "* Giv Cod=God... Jfhshg" : "* You got a code?....");
+    typeLine(codeLine(), shopSays("codeAsk"));
   });
 
   input.addEventListener("blur", function () {
-    typeLine(codeLine(), shopLine(temShop()));
+    typeLine(codeLine(), shopSays("welcome"));
   });
 })();
 

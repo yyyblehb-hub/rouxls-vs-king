@@ -167,6 +167,36 @@ const audio = (function () {
     playPath(el, queue[index]);
   }
 
+  let fadeTimer = null;
+
+  // the gacha room ducks the shop's music right down, then lifts it back
+  function fadeMusic(target, ms) {
+    try {
+      const el = element();
+      if (fadeTimer) {
+        clearInterval(fadeTimer);
+        fadeTimer = null;
+      }
+      const from = el.volume;
+      const to = Math.max(0, Math.min(1, target));
+      if (!ms) {
+        el.volume = to;
+        return;
+      }
+      const started = Date.now();
+      fadeTimer = setInterval(function () {
+        const k = Math.min(1, (Date.now() - started) / ms);
+        el.volume = from + (to - from) * k;
+        if (k >= 1) {
+          clearInterval(fadeTimer);
+          fadeTimer = null;
+        }
+      }, 40);
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
   function set(kind, tracks) {
     const el = element();
     if (mode === kind && !el.paused) return;
@@ -512,6 +542,7 @@ const audio = (function () {
     shoot: shoot,
     spit: spit,
     gacha: gachaSound,
+    fadeMusic: fadeMusic,
     flash: flash,
     stopFlash: stopFlash,
     isUlt: function () {
