@@ -618,6 +618,21 @@ function createSoulBox(stage, api, options) {
     box.appendChild(shieldWrap);
   }
 
+  // king's cape hangs behind the heart while his guard is still eating damage
+  let capeWrap = null;
+  if (
+    typeof fight !== "undefined" &&
+    fight &&
+    fight.guard > 0 &&
+    typeof kingSide === "function" &&
+    kingSide() === api.target
+  ) {
+    capeWrap = document.createElement("div");
+    capeWrap.className = "sb-cape";
+    capeWrap.innerHTML = '<img src="assets/king-cape.png" alt="">';
+    box.insertBefore(capeWrap, heart);
+  }
+
   const soul = {
     box: box,
     heart: heart,
@@ -656,6 +671,11 @@ function createSoulBox(stage, api, options) {
     heart.style.transform =
       "translate(" + (soul.x - soul.R) + "px," + (soul.y - soul.R) + "px)";
     heart.classList.toggle("hurt", soul.flash > 0);
+    if (capeWrap) {
+      // it vanishes the moment the last point of guard is spent
+      capeWrap.style.opacity = fight && fight.guard > 0 ? "1" : "0";
+      capeWrap.style.transform = "translate(" + soul.x + "px," + soul.y + "px)";
+    }
     if (shieldWrap) {
       shieldWrap.style.transform =
         "translate(" + soul.x + "px," + soul.y + "px)";

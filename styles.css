@@ -1712,6 +1712,29 @@ body {
 
 /* ---------- queen's shield ---------- */
 
+/* king's cape: sits behind the heart while his guard is on */
+.sb-cape {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.sb-cape img {
+  position: absolute;
+  left: -62px;
+  top: -74px;
+  width: 124px;
+  height: 124px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+}
+
 .sb-shield {
   position: absolute;
   left: 0;

@@ -93,7 +93,7 @@ const FIGHT_ATTACKS = {
     },
     {
       id: "guard",
-      name: "crown's guard",
+      name: "king's cape",
       cost: 4,
       desc: "act · 3 damage eaten",
       duration: 3,
@@ -1603,7 +1603,7 @@ function makeGuard(stage, api) {
 
   const line = document.createElement("div");
   line.className = "taunt-line";
-  line.textContent = "crown's guard.";
+  line.textContent = "king's cape.";
   const tail = document.createElement("div");
   tail.className = "taunt-tail";
   tail.textContent = "the next 3 damage is eaten";
