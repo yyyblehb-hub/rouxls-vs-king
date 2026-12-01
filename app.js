@@ -464,31 +464,46 @@ function themeName(id) {
   return found ? found.name : id;
 }
 
-function voteOutcome() {
-  const a = state.themeVote.p1;
-  const b = state.themeVote.p2;
-  if (a === "both" || b === "both") return "alt";
-  if (a && b) return a === b ? a : "draw";
-  if (a || b) return a || b;
-  return "none";
+// the fight uses the players' own soundtracks: one vote, both votes side by
+// side, or "both" meaning each fighter's own theme — never a random third one
+const THEME_IDS = ["rouxls", "king", "lancer", "queen"];
+
+function ownTheme(player) {
+  const id = state.picks[player];
+  return THEME_IDS.indexOf(id) >= 0 ? id : "rouxls";
 }
 
 function resolveTheme() {
-  const outcome = voteOutcome();
-  if (outcome === "draw") {
-    const themes = ["rouxls", "king", "lancer"];
-    return themes[Math.floor(Math.random() * themes.length)];
+  const picks = [];
+  const add = function (id) {
+    if (id && id !== "both" && THEME_IDS.indexOf(id) >= 0 && picks.indexOf(id) < 0) {
+      picks.push(id);
+    }
+  };
+
+  if (state.themeVote.p1 === "both" || state.themeVote.p2 === "both") {
+    add(ownTheme("p1"));
+    add(ownTheme("p2"));
+  } else {
+    add(state.themeVote.p1);
+    add(state.themeVote.p2);
   }
-  if (outcome === "none") return "alt";
-  return outcome;
+
+  if (!picks.length) {
+    add(ownTheme("p1"));
+    add(ownTheme("p2"));
+  }
+
+  return picks.join("+");
 }
 
 function describeVote() {
-  const outcome = voteOutcome();
-  if (outcome === "draw") return "draw — randomiser picks";
-  if (outcome === "none") return "no votes — both themes";
-  if (outcome === "alt") return "both — one after the other";
-  return themeName(outcome);
+  const a = state.themeVote.p1;
+  const b = state.themeVote.p2;
+  if (a === "both" || b === "both") return "both — each player's own theme";
+  if (a && b) return a === b ? themeName(a) : themeName(a) + " + " + themeName(b);
+  if (a || b) return themeName(a || b);
+  return "no votes — your own themes";
 }
 
 function renderThemeVote() {

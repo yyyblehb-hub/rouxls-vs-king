@@ -927,7 +927,7 @@ function tickChallenge(timestamp) {
   // has left, so the other screen can draw the same dodge
   if (NET.online && !challenge.mirror) {
     challenge.sent += delta;
-    if (challenge.sent >= 0.05) {
+    if (challenge.sent >= 0.03) {
       challenge.sent = 0;
       const soul = typeof liveSoul !== "undefined" ? liveSoul : null;
       if (soul && soul.w > 0 && soul.h > 0) {
@@ -1535,7 +1535,7 @@ function makeMechanic(stage, api) {
   shuffle();
   const shuffler = setInterval(shuffle, 2000);
 
-  // every 2s the target bleeds 1 tp straight into king's pocket
+  // every second the seal takes 1 tp from the target and pays king 2
   const drainer = setInterval(function () {
     if (api.isOver()) return;
     const target = api.target;
@@ -1543,20 +1543,16 @@ function makeMechanic(stage, api) {
     if (!target || !attacker) return;
     if (fight.tp[target] <= 0) return;
     fight.tp[target] -= 1;
-    fight.tp[attacker] = Math.min(MAX_TP, fight.tp[attacker] + 1);
+    fight.tp[attacker] = Math.min(MAX_TP, fight.tp[attacker] + 2);
     const tpEl = document.getElementById("ch-tp");
     if (tpEl) tpEl.textContent = fight.tp[attacker] + "/" + MAX_TP + " tp";
     if (typeof paintChallengeHud === "function") paintChallengeHud();
-  }, 2000);
+  }, 1000);
 
   window.addEventListener("resize", size);
 
   return {
     destroy: function () {
-      bullets.forEach(function (b) {
-        if (b.el.parentNode) b.el.parentNode.removeChild(b.el);
-      });
-      bullets.length = 0;
       clearInterval(shuffler);
       clearInterval(drainer);
       window.removeEventListener("resize", size);

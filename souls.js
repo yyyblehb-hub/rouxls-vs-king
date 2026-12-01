@@ -17,6 +17,7 @@ const audio = (function () {
     menu: "assets/themes/menu.mp3",
     rouxls: "assets/themes/rouxls.mp3",
     king: "assets/themes/king.mp3",
+    queen: "assets/themes/queen.mp3",
     lancer: "assets/themes/lancer.mp3",
     tem: "assets/themes/tem.mp3",
     win: "assets/win.mp3",
@@ -72,6 +73,7 @@ const audio = (function () {
       THEMES.menu,
       THEMES.rouxls,
       THEMES.king,
+      THEMES.queen,
       THEMES.lancer,
       THEMES.tem,
       THEMES.win,
@@ -195,14 +197,18 @@ const audio = (function () {
   }
 
   function fight(kind) {
-    if (kind === "king") set("fight:king", [THEMES.king]);
-    else if (kind === "rouxls") set("fight:rouxls", [THEMES.rouxls]);
-    else
-      set("fight:alt", [
-        THEMES.rouxls,
-        THEMES.king,
-        THEMES.lancer,
-      ]);
+    // a theme is one soundtrack or several joined with +, so two votes really
+    // play both players' tracks instead of a random other one
+    const ids = String(kind || "alt")
+      .split("+")
+      .filter(function (id) {
+        return !!THEMES[id];
+      });
+    const list = ids.map(function (id) {
+      return THEMES[id];
+    });
+    if (!list.length) list.push(THEMES.rouxls, THEMES.king);
+    set("fight:" + (ids.join("+") || "alt"), list);
   }
 
   function winJingle() {
@@ -746,8 +752,13 @@ function createSoulBox(stage, api, options) {
     if (mirror) {
       const remote = soul.remote;
       if (remote) {
-        soul.x = clamp(remote.fx * soul.w, soul.R, Math.max(soul.R, soul.w - soul.R));
-        soul.y = clamp(remote.fy * soul.h, soul.R, Math.max(soul.R, soul.h - soul.R));
+        const tx = clamp(remote.fx * soul.w, soul.R, Math.max(soul.R, soul.w - soul.R));
+        const ty = clamp(remote.fy * soul.h, soul.R, Math.max(soul.R, soul.h - soul.R));
+        // chase the other screen instead of snapping: every frame closes most
+        // of the gap, so the dodge reads as one continuous movement
+        const k = 1 - Math.exp(-delta * 34);
+        soul.x += (tx - soul.x) * k;
+        soul.y += (ty - soul.y) * k;
       }
       soul.flash = Math.max(0, soul.flash - delta);
       soul.draw();
