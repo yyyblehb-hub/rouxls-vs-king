@@ -2671,8 +2671,20 @@ textarea {
 .gacha-room {
   position: absolute;
   inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
   overflow: hidden;
   background: #000000;
+}
+
+/* the stage art keeps its own frame: whole picture, never cropped or blown up */
+.gacha-art {
+  position: relative;
+  width: 100%;
+  width: min(100%, 1200px, calc((100dvh - 16px) * 1200 / 901));
+  aspect-ratio: 1200 / 901;
 }
 
 .gacha-room .gacha-bg {
@@ -2681,7 +2693,7 @@ textarea {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center center;
   image-rendering: pixelated;
   pointer-events: none;
@@ -2750,14 +2762,14 @@ textarea {
 /* the two in the middle of the room */
 /* feet on the wooden stage floor, not in the air */
 .guy-pair.big {
-  left: 48%;
+  left: 35%;
   bottom: 36%;
-  height: 15%;
+  height: 26%;
 }
 
-/* the same two again, smaller, off to the side */
+/* the same two again, smaller, off to the side, clear of the big pair */
 .guy-pair.small {
-  left: 73%;
-  bottom: 45%;
-  height: 10%;
+  left: 72%;
+  bottom: 41%;
+  height: 18%;
 }

@@ -154,14 +154,15 @@ guyPairs.forEach(function (pair) {
 
 let gachaFade = 0;
 
-// stepping into the room swallows the stall's music, then lets it back in
+// stepping into the room fades the stall's music out for good: it stays quiet
+// in there, and the stall's track starts again when you walk back out
 function gachaMusic(on) {
   window.clearTimeout(gachaFade);
   if (on) {
     audio.fadeMusic(0, 600);
     gachaFade = window.setTimeout(function () {
-      audio.fadeMusic(0.45, 1600);
-    }, 900);
+      audio.stopMusic();
+    }, 700);
   } else {
     audio.fadeMusic(0.45, 300);
   }
