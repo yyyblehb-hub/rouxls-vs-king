@@ -10,6 +10,12 @@ var NET = (function () {
   const handlers = {};
   let socket = null;
   let pingTimer = 0;
+  // a phone that locks its screen or loses signal for a moment drops the
+  // socket. The room keeps the empty seat, so walking back into it puts the
+  // match where it was instead of ending it
+  let wanted = false;
+  let retries = 0;
+  let retryTimer = 0;
 
   const net = {
     online: false,
@@ -49,7 +55,10 @@ var NET = (function () {
 
   function connect(code) {
     return new Promise(function (resolve, reject) {
+      const rejoining = net.rejoining === true;
+      net.rejoining = false;
       close();
+      wanted = true;
       net.code = String(code || "").toUpperCase();
       net.peerHere = false;
       net.lastError = "";
@@ -86,9 +95,11 @@ var NET = (function () {
           net.online = true;
           net.slot = message.slot === 0 ? "p1" : "p2";
           net.peerHere = !!(message.room && message.room.full);
+          retries = 0;
           if (!settled) {
             settled = true;
             resolve({ slot: net.slot, code: net.code, peerHere: net.peerHere });
+            if (rejoining) emit("reconnected", { slot: net.slot });
           }
         }
 
@@ -108,13 +119,37 @@ var NET = (function () {
           fail(event.code === 4001 ? "that room is full" : "no room with that code");
           return;
         }
-        if (wasOnline) emit("offline", { code: event.code });
+        if (wasOnline) {
+          emit("offline", { code: event.code });
+          retry();
+        }
       });
 
       ws.addEventListener("error", function () {
         if (!settled) fail("could not reach the room server");
       });
     });
+  }
+
+  // back off a little further with every try, and give up out loud after a
+  // minute or so instead of retrying forever behind a silent screen
+  function retry() {
+    if (!wanted || retryTimer) return;
+    if (retries >= 12) {
+      wanted = false;
+      retries = 0;
+      emit("offline", { gaveUp: true });
+      return;
+    }
+    retries += 1;
+    retryTimer = window.setTimeout(function () {
+      retryTimer = 0;
+      if (!wanted || !net.code) return;
+      net.rejoining = true;
+      connect(net.code).catch(function () {
+        retry();
+      });
+    }, 1000 + retries * 500);
   }
 
   function send(type, data) {
@@ -124,6 +159,12 @@ var NET = (function () {
   }
 
   function close() {
+    wanted = false;
+    net.rejoining = false;
+    if (retryTimer) {
+      window.clearTimeout(retryTimer);
+      retryTimer = 0;
+    }
     clearInterval(pingTimer);
     if (socket) {
       try {

@@ -11,6 +11,8 @@
 </head>
 <body>
 
+  <p class="net-banner" id="net-banner" hidden></p>
+
   <button id="screen-boot" class="screen boot is-on" type="button" aria-label="click to start">
     <span class="boot-hint">click</span>
   </button>
@@ -85,7 +87,30 @@
         </button>
       </div>
     </div>
-    <button class="opt gacha-back" type="button" data-action="menu" aria-label="back to menu">&#8592;</button>
+    <button class="opt gacha-back" type="button" data-action="gacha-rooms" aria-label="back to the rooms">&#8592;</button>
+  </section>
+
+  <section id="screen-grooms" class="screen board grooms" aria-label="gacha rooms">
+    <h1 class="title">gacha rooms</h1>
+    <div class="groom-list" id="groom-list">
+      <button class="opt groom" type="button" data-action="room-tem" data-room="tem">
+        <span class="groom-name">the tem room</span>
+        <span class="groom-note">two lads and a sax</span>
+      </button>
+      <button class="opt groom" type="button" data-action="room-sound" data-room="sound">
+        <span class="groom-name">soundcheck</span>
+        <span class="groom-note">every track and every sound</span>
+      </button>
+    </div>
+    <p class="groom-now" id="groom-now"></p>
+    <button class="opt back" type="button" data-action="menu">back to menu</button>
+  </section>
+
+  <section id="screen-sound" class="screen board sound" aria-label="soundcheck">
+    <h1 class="title">soundcheck</h1>
+    <p class="sound-hint">tap a track to hear it · tap it again to stop</p>
+    <ul class="sound-list" id="sound-list"></ul>
+    <button class="opt back" type="button" data-action="gacha-rooms">back to rooms</button>
   </section>
 
   <section id="screen-ach" class="screen board ach" aria-label="achievements">
@@ -248,7 +273,8 @@
       <span class="wtag">wins</span>
     </div>
     <div class="box options wide" id="win-options" hidden>
-      <button class="opt sel" type="button" data-action="menu">back to menu</button>
+      <button class="opt sel" type="button" data-action="rematch">play again</button>
+      <button class="opt" type="button" data-action="menu">back to menu</button>
     </div>
   </section>
 

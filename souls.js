@@ -533,6 +533,45 @@ const audio = (function () {
     }
   }
 
+  // the soundcheck room plays one entry at a time: tap to hear it, tap it
+  // again and it stops. It never touches the track the menu is using.
+  let previewEl = null;
+  let previewKey = null;
+
+  function preview(key, loop) {
+    const path = THEMES[key];
+    if (!path) return null;
+    if (previewKey === key) {
+      stopPreview();
+      return null;
+    }
+    ensure();
+    stopPreview();
+    try {
+      const el = new Audio();
+      el.volume = 0.7;
+      el.loop = !!loop;
+      previewEl = el;
+      previewKey = key;
+      playPath(el, path);
+    } catch (error) {
+      /* no sound, carry on */
+    }
+    return key;
+  }
+
+  function stopPreview() {
+    if (previewEl) {
+      try {
+        previewEl.pause();
+      } catch (error) {
+        /* already gone */
+      }
+    }
+    previewEl = null;
+    previewKey = null;
+  }
+
   return {
     ensure: ensure,
     warm: warm,
@@ -555,6 +594,8 @@ const audio = (function () {
     spit: spit,
     gacha: gachaSound,
     stopGacha: stopGacha,
+    preview: preview,
+    stopPreview: stopPreview,
     fadeMusic: fadeMusic,
     flash: flash,
     stopFlash: stopFlash,
@@ -2173,6 +2214,35 @@ function makeChainShot(stage, api) {
    jevil: spit (10 tp) — he pops out of a side and fires three
    ============================================================ */
 
+/* the arena only changes size when the layout settles, but every minigame used
+   to measure it on every frame: two getBoundingClientRect calls per tick force
+   a layout while bullets are flying. Measure once, drop the measurement when
+   the window changes size or comes back from the background. */
+const arenaCaches = [];
+
+function dropArenaCaches() {
+  for (let i = 0; i < arenaCaches.length; i += 1) arenaCaches[i].value = null;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("resize", dropArenaCaches, { passive: true });
+  window.addEventListener("orientationchange", dropArenaCaches, { passive: true });
+  document.addEventListener("visibilitychange", dropArenaCaches);
+}
+
+function arenaMeter(stage, boxEl, shape) {
+  const cell = { value: null };
+  arenaCaches.push(cell);
+  return function read() {
+    if (!cell.value) {
+      const rect = boxEl.getBoundingClientRect();
+      const outer = stage.getBoundingClientRect();
+      cell.value = shape(rect, outer);
+    }
+    return cell.value;
+  };
+}
+
 function makeSpit(stage, api) {
   stage.classList.add("ch-soul");
   const soul = jevilSoul(stage, api);
@@ -2184,19 +2254,17 @@ function makeSpit(stage, api) {
   let invuln = 0;
   let hits = 0;
   let damage = 0;
-  let cd = 0.35;
+  let cd = 1;
 
   // the box, measured inside the stage, so shots can start outside a wall
-  function area() {
-    const rect = boxEl.getBoundingClientRect();
-    const outer = stage.getBoundingClientRect();
+  const area = arenaMeter(stage, boxEl, function (rect, outer) {
     return {
       left: rect.left - outer.left,
       top: rect.top - outer.top,
       w: rect.width,
       h: rect.height,
     };
-  }
+  });
 
   function spawn() {
     const box = area();
@@ -2228,16 +2296,17 @@ function makeSpit(stage, api) {
     const s = sprite;
     if (!s) return;
 
-    // the mouth is the edge that points back into the box
-    const mouthX = s.left ? s.x + s.size * 0.86 : s.x + s.size * 0.14;
-    const mouthY = s.y + s.size * 0.5;
+    // both of his poses are drawn front on, so the shots leave from the middle
+    // of him instead of from the box-side edge of his block
+    const mouthX = s.x + s.size * 0.5;
+    const mouthY = s.y + s.size * 0.42;
 
     const box = area();
     const heartX = box.left + soul.x;
     const heartY = box.top + soul.y;
     const base = Math.atan2(heartY - mouthY, heartX - mouthX);
-    // a wide arena must not turn his shots into a slow crawl
-    const speed = Math.max(380, soul.w * 1.7, box.w * 0.6);
+    // half his old pace: the heart has plenty of time to walk out of the way
+    const speed = Math.max(150, soul.w * 0.85);
     const wide = clamp(box.w * 0.1, 16, 48);
 
     [-0.3, 0, 0.3].forEach(function (spread) {
@@ -2274,17 +2343,17 @@ function makeSpit(stage, api) {
       if (cd <= 0) spawn();
     } else {
       sprite.t += delta;
-      // a moment of him, then the volley
-      if (!sprite.fired && sprite.t >= 0.4) {
+      // he takes his time before the volley
+      if (!sprite.fired && sprite.t >= 0.9) {
         sprite.fired = true;
         fire();
       }
       if (sprite.fired) {
         sprite.life += delta;
-        if (sprite.life > 0.3) {
+        if (sprite.life > 0.6) {
           sprite.el.remove();
           sprite = null;
-          cd = 0.7;
+          cd = 2;
         }
       }
     }
@@ -2361,11 +2430,9 @@ function makeCarousel(stage, api) {
 
   // the ring lives over the whole arena, not clipped inside the box: horses and
   // ducks sweep past the outside of it exactly like they do in the real fight
-  function area() {
-    const rect = boxEl.getBoundingClientRect();
-    const outer = stage.getBoundingClientRect();
+  const area = arenaMeter(stage, boxEl, function (rect, outer) {
     return { x: rect.left - outer.left, y: rect.top - outer.top };
-  }
+  });
 
   const DAMAGE = 2;
   const HORSES = ["assets/jevil-horse.png", "assets/jevil-horse2.png"];
@@ -2483,11 +2550,9 @@ function makeBlades(stage, api) {
 
   // the blades orbit the box, but they are drawn over the whole arena so they
   // can swing right out past its walls, like the real ring does
-  function area() {
-    const rect = boxEl.getBoundingClientRect();
-    const outer = stage.getBoundingClientRect();
+  const area = arenaMeter(stage, boxEl, function (rect, outer) {
     return { x: rect.left - outer.left, y: rect.top - outer.top };
-  }
+  });
 
   const DAMAGE = 2;
   const blades = [];

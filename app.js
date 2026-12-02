@@ -17,6 +17,8 @@ const screens = {
   create: document.getElementById("screen-create"),
   chars: document.getElementById("screen-chars"),
   gacha: document.getElementById("screen-gacha"),
+  grooms: document.getElementById("screen-grooms"),
+  sound: document.getElementById("screen-sound"),
   ach: document.getElementById("screen-ach"),
   select: document.getElementById("screen-select"),
   ready: document.getElementById("screen-ready"),
@@ -295,9 +297,9 @@ guyPairs.forEach(function (pair) {
 
 let gachaFade = 0;
 
-// stepping into the room fades the stall's music out for good, slowly: it stays
-// quiet in there, and the stall's track starts again when you walk back out
-const GACHA_FADE_MS = 4200;
+// stepping into the room drops the stall's music at once: it stays quiet in
+// there, and the stall's track starts again the moment you walk back out
+const GACHA_FADE_MS = 450;
 
 function gachaMusic(on) {
   window.clearTimeout(gachaFade);
@@ -311,6 +313,88 @@ function gachaMusic(on) {
     if (audio.stopGacha) audio.stopGacha();
     audio.fadeMusic(0.45, 300);
   }
+}
+
+/* ---------- gacha rooms: the list and the soundcheck ---------- */
+
+// one win opens the tem room, four opens the soundcheck: every track and every
+// sound in the game, one tap each, played through its own element so the stall's
+// music is never touched
+const SOUND_LIBRARY = [
+  { key: "menu", name: "the sunset stall", music: true },
+  { key: "tem", name: "col tem geym", music: true },
+  { key: "rouxls", name: "rouxls kaard", music: true },
+  { key: "king", name: "king", music: true },
+  { key: "queen", name: "queen", music: true },
+  { key: "lancer", name: "lancer", music: true },
+  { key: "jevil", name: "jevil", music: true },
+  { key: "box", name: "the bout", music: true },
+  { key: "ult", name: "the ultimate", music: true },
+  { key: "win", name: "victory", music: false },
+  { key: "dig", name: "the dig", music: false },
+  { key: "flash", name: "flashbang", music: false },
+  { key: "laugh", name: "laugh", music: false },
+  { key: "shoot", name: "shot", music: false },
+  { key: "spit", name: "spit", music: false },
+  { key: "vanish", name: "vanish", music: false },
+  { key: "gacha", name: "gacha click", music: false },
+];
+
+const SOUND_WINS = 4;
+
+function soundUnlocked() {
+  return winsOf(readWins()) >= SOUND_WINS;
+}
+
+function paintGrooms() {
+  const wins = winsOf(readWins());
+  document.querySelectorAll("#groom-list .groom").forEach(function (row) {
+    const sound = row.dataset.room === "sound";
+    const open = sound ? wins >= SOUND_WINS : wins >= 1;
+    row.classList.toggle("is-locked", !open);
+    const note = row.querySelector(".groom-note");
+    if (!note) return;
+    if (sound) note.textContent = open ? "every track and every sound" : wins + " / " + SOUND_WINS + " wins";
+    else note.textContent = open ? "two lads and a sax" : "needs 1 win";
+  });
+  const line = document.getElementById("groom-now");
+  if (line) {
+    line.textContent = soundUnlocked()
+      ? "both rooms are open"
+      : "wins: " + wins + " — soundcheck at " + SOUND_WINS;
+  }
+}
+
+function renderSound() {
+  const list = document.getElementById("sound-list");
+  if (!list) return;
+  list.textContent = "";
+  SOUND_LIBRARY.forEach(function (track) {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "sound-row";
+    button.dataset.sound = track.key;
+
+    const name = document.createElement("span");
+    name.className = "sound-name";
+    name.textContent = track.name;
+
+    const tag = document.createElement("span");
+    tag.className = "sound-tag";
+    tag.textContent = track.music ? "music" : "sound";
+
+    button.appendChild(name);
+    button.appendChild(tag);
+    button.addEventListener("click", function () {
+      const playing = audio.preview(track.key, track.music);
+      document.querySelectorAll("#sound-list .sound-row").forEach(function (other) {
+        other.classList.toggle("is-on", other === button && !!playing);
+      });
+    });
+    row.appendChild(button);
+    list.appendChild(row);
+  });
 }
 
 /* thick down arrow: only shows while the menu has options below the fold */
@@ -347,6 +431,7 @@ const SHOP = {
     },
     noRoom: "* Nobody answered... there's no room like that.",
     gacha: "* That room stays shut... come back once you've won one.",
+    sound: "* Soundcheck...? Four wins, and the speakers are yours.",
   },
   tem: {
     welcome: function () {
@@ -360,6 +445,7 @@ const SHOP = {
     },
     noRoom: "* NUUU!!! no room... tem sad now...",
     gacha: "* LOKD!!!! u need 1 WIN first... then tem open... promise!!!",
+    sound: "* SOUNDCHEC!!! 4 WIN!!! u not 4!!! com bak latr!!!",
   },
 };
 
@@ -430,6 +516,8 @@ function enter(name) {
   }
   if (name === "fight") renderFight();
   if (name === "gacha") gachaMusic(true);
+  if (name === "grooms") paintGrooms();
+  if (name === "sound") renderSound();
 
   if (name === "win") return;
   if (name === "fight" || name === "challenge") {
@@ -438,8 +526,15 @@ function enter(name) {
   }
   // the room keeps whatever the stall had playing, just ducked and lifted
   if (name === "gacha") return;
-  if (name === "menu" && temShop()) audio.shop();
-  else audio.menu();
+  if (name === "menu") {
+    if (temShop()) audio.shop();
+    else audio.menu();
+    return;
+  }
+  // every other button leaves the stall behind: walk off the menu and the
+  // music stops where it is instead of running on under the next screen
+  if (audio.stopPreview) audio.stopPreview();
+  audio.stopMusic();
 }
 
 /* ---------- typewriter ---------- */
@@ -886,10 +981,26 @@ NET.on("fight", function (message) {
   startFight(message.theme);
 });
 
-NET.on("offline", function () {
-  if (state.screen === "fight" || state.screen === "challenge") return;
-  const line = document.getElementById("turn-text");
-  if (line) line.textContent = "connection lost";
+NET.on("rematch", startRematch);
+
+function netBanner(text) {
+  const el = document.getElementById("net-banner");
+  if (!el) return;
+  el.textContent = text || "";
+  el.hidden = !text;
+}
+
+// a dropped socket used to say nothing at all while a match was running: the
+// banner says it, on every screen, while the room is walked back into
+NET.on("offline", function (message) {
+  netBanner(message && message.gaveUp ? "connection lost" : "connection lost — reconnecting…");
+});
+
+NET.on("reconnected", function () {
+  netBanner("");
+  if (state.screen === "fight") renderFight();
+  if (state.screen === "challenge" && typeof paintChallengeHud === "function") paintChallengeHud();
+  if (state.screen === "create") renderLobby();
 });
 
 /* ---------- fullscreen boot ---------- */
@@ -953,6 +1064,18 @@ function nextShopkeeper() {
   }, 1500);
 }
 
+// a rematch keeps the room: one tap on either phone and both players are back
+// in character select, no code to make or type again
+function startRematch() {
+  if (state.screen !== "win") return;
+  state.ko = false;
+  state.picks = { p1: null, p2: null };
+  state.themeVote = { p1: null, p2: null };
+  state.fightTheme = null;
+  state.spectate = null;
+  go("select");
+}
+
 function act(action) {
   if (action === "create") {
     createRoom();
@@ -976,9 +1099,34 @@ function act(action) {
       typeLine(codeLine(), shopSays("gacha"));
       return;
     }
+    paintGrooms();
+    go("grooms");
+    return;
+  }
+  if (action === "gacha-rooms") {
+    paintGrooms();
+    go("grooms");
+    return;
+  }
+  if (action === "room-tem") {
     paintGacha();
     unlockAch("saxfull");
     go("gacha");
+    return;
+  }
+  if (action === "room-sound") {
+    if (!soundUnlocked()) {
+      const line = document.getElementById("groom-now");
+      if (line) line.textContent = shopSays("sound");
+      return;
+    }
+    renderSound();
+    go("sound");
+    return;
+  }
+  if (action === "rematch") {
+    if (NET.online) NET.send("rematch");
+    startRematch();
     return;
   }
   if (action === "start") go("select");
