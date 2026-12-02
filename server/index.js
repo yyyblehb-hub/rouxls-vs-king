@@ -1,4 +1,5 @@
 import http from "node:http";
+import https from "node:https";
 import crypto from "node:crypto";
 import { WebSocketServer } from "ws";
 
@@ -59,13 +60,94 @@ function roomSummary(room) {
   };
 }
 
+/* ---------- catbox upload ---------- */
+
+// the browser cannot post a file to catbox itself: catbox answers without the
+// headers a cross-origin request needs. the room server relays the file instead
+// and hands back the link, so a mail only ever shows the picture
+const UPLOAD_LIMIT = 8 * 1024 * 1024;
+
+function uploadToCatbox(name, type, buffer) {
+  return new Promise(function (resolve) {
+    const boundary = "----uwu" + crypto.randomBytes(10).toString("hex");
+    const safeName = String(name || "picture").replace(/[\r\n"]/g, "").slice(0, 120) || "picture";
+    const head = Buffer.from(
+      "--" + boundary + "\r\n" +
+        'Content-Disposition: form-data; name="reqtype"\r\n\r\n' +
+        "fileupload\r\n" +
+        "--" + boundary + "\r\n" +
+        'Content-Disposition: form-data; name="fileToUpload"; filename="' + safeName + '"\r\n' +
+        "Content-Type: " + (type || "application/octet-stream") + "\r\n\r\n"
+    );
+    const tail = Buffer.from("\r\n--" + boundary + "--\r\n");
+    const body = Buffer.concat([head, buffer, tail]);
+
+    const asked = https.request(
+      {
+        hostname: "catbox.moe",
+        path: "/user/api.php",
+        method: "POST",
+        headers: {
+          "content-type": "multipart/form-data; boundary=" + boundary,
+          "content-length": body.length,
+          "user-agent":
+            "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0 Mobile Safari/537.36",
+          referer: "https://catbox.moe/",
+          origin: "https://catbox.moe",
+        },
+      },
+      function (answer) {
+        let text = "";
+        answer.on("data", function (chunk) {
+          text += chunk;
+        });
+        answer.on("end", function () {
+          resolve({ status: answer.statusCode || 0, text: text.trim() });
+        });
+      }
+    );
+    asked.on("error", function (error) {
+      resolve({ status: 0, text: String((error && error.message) || error) });
+    });
+    asked.setTimeout(25000, function () {
+      asked.destroy(new Error("timeout"));
+    });
+    asked.end(body);
+  });
+}
+
+function collectBody(req, done) {
+  const chunks = [];
+  let size = 0;
+  let stopped = false;
+  req.on("data", function (chunk) {
+    if (stopped) return;
+    size += chunk.length;
+    if (size > UPLOAD_LIMIT) {
+      stopped = true;
+      done({ tooBig: true }, null);
+      return;
+    }
+    chunks.push(chunk);
+  });
+  req.on("end", function () {
+    if (stopped) return;
+    done(null, Buffer.concat(chunks));
+  });
+  req.on("error", function () {
+    if (stopped) return;
+    stopped = true;
+    done({ failed: true }, null);
+  });
+}
+
 const server = http.createServer(function (req, res) {
   const url = new URL(req.url || "/", "http://localhost");
 
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
       "access-control-allow-origin": "*",
-      "access-control-allow-headers": "content-type",
+      "access-control-allow-headers": "content-type, x-file-name",
       "access-control-allow-methods": "GET,POST,OPTIONS",
     });
     res.end();
@@ -74,6 +156,25 @@ const server = http.createServer(function (req, res) {
 
   if (url.pathname === "/health" || url.pathname === "/") {
     json(res, 200, { ok: true, rooms: ROOMS.size });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/upload") {
+    collectBody(req, function (problem, buffer) {
+      if (!buffer || !buffer.length) {
+        json(res, 400, { ok: false, error: "nothing came through" });
+        return;
+      }
+      const name = decodeURIComponent(url.searchParams.get("name") || req.headers["x-file-name"] || "picture");
+      uploadToCatbox(name, req.headers["content-type"], buffer).then(function (answer) {
+        const link = (answer.text || "").trim();
+        if (answer.status === 200 && /^https:\/\//.test(link)) {
+          json(res, 200, { ok: true, url: link });
+          return;
+        }
+        json(res, 502, { ok: false, error: link.slice(0, 120) || "catbox said no" });
+      });
+    });
     return;
   }
 

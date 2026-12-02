@@ -16,7 +16,10 @@ const screens = {
   menu: document.getElementById("screen-menu"),
   create: document.getElementById("screen-create"),
   chars: document.getElementById("screen-chars"),
-  gacha: document.getElementById("screen-gacha"),
+  request: document.getElementById("screen-request"),
+  mail: document.getElementById("screen-mail"),
+  letter: document.getElementById("screen-letter"),
+  fan: document.getElementById("screen-fan"),
   grooms: document.getElementById("screen-grooms"),
   sound: document.getElementById("screen-sound"),
   ach: document.getElementById("screen-ach"),
@@ -114,12 +117,6 @@ const ACHIEVEMENTS = [
     name: "Victory of a child",
     icon: "assets/ach-victory.jpg",
     bio: "Win your first game",
-  },
-  {
-    id: "saxfull",
-    name: "Saxfull day",
-    icon: "assets/gacha-guy-2.png",
-    bio: "go into your first gacha room",
   },
   {
     id: "world",
@@ -245,75 +242,10 @@ function closeAchPanel() {
   if (close) close.addEventListener("click", closeAchPanel);
 })();
 
-/* ---------- gacha room ---------- */
-
-// one room, two lads: it only opens once you have a win to your name
-const gacha = { frame: { "1": 1, "2": 1 } };
-
-function gachaUnlocked() {
-  return winsOf(readWins()) >= 1;
-}
-
-function paintGacha() {
-  document.querySelectorAll("#screen-gacha .guy-pair").forEach(function (pair) {
-    const id = pair.dataset.pair;
-    const src = gacha.frame[id] === 2 ? "assets/gacha-guy-2.png" : "assets/gacha-guy-1.png";
-    pair.querySelectorAll("img.guy").forEach(function (img) {
-      if (img.getAttribute("src") !== src) img.src = src;
-    });
-    pair.classList.toggle("is-on", gacha.frame[id] === 2);
-  });
-}
-
-// one tap flips both of a pair: they are the same lad from the same frame
-function clickPair(pair) {
-  const id = pair.dataset.pair;
-  gacha.frame[id] = gacha.frame[id] === 2 ? 1 : 2;
-  paintGacha();
-  if (audio && audio.gacha) audio.gacha(id === "2");
-}
-
-// a tap has to land right away: pointerdown fires on touch without the
-// browser waiting to see if it was half of a double tap
-const guyPairs = document.querySelectorAll("#screen-gacha .guy-pair");
-
-guyPairs.forEach(function (pair) {
-  pair.addEventListener("pointerdown", function (event) {
-    event.preventDefault();
-    clickPair(pair);
-  });
-  pair.addEventListener("keydown", function (event) {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    clickPair(pair);
-  });
-});
-
-let gachaFade = 0;
-
-// stepping into the room drops the stall's music at once: it stays quiet in
-// there, and the stall's track starts again the moment you walk back out
-const GACHA_FADE_MS = 450;
-
-function gachaMusic(on) {
-  window.clearTimeout(gachaFade);
-  if (on) {
-    audio.fadeMusic(0, GACHA_FADE_MS);
-    gachaFade = window.setTimeout(function () {
-      audio.stopMusic();
-    }, GACHA_FADE_MS + 200);
-  } else {
-    // leaving cuts the sax off too, then the stall's music comes back
-    if (audio.stopGacha) audio.stopGacha();
-    audio.fadeMusic(0.45, 300);
-  }
-}
-
 /* ---------- gacha rooms: the list and the soundcheck ---------- */
 
-// one win opens the tem room, four opens the soundcheck: every track and every
-// sound in the game, one tap each, played through its own element so the stall's
-// music is never touched
+// two wins open the soundcheck: every track and every sound in the game, one tap
+// each, played through its own element so the stall's music is never touched
 const SOUND_LIBRARY = [
   { key: "menu", name: "the sunset stall", music: true },
   { key: "tem", name: "col tem geym", music: true },
@@ -334,7 +266,7 @@ const SOUND_LIBRARY = [
   { key: "gacha", name: "gacha click", music: false },
 ];
 
-const SOUND_WINS = 4;
+const SOUND_WINS = 2;
 
 function soundUnlocked() {
   return winsOf(readWins()) >= SOUND_WINS;
@@ -342,19 +274,21 @@ function soundUnlocked() {
 
 function paintGrooms() {
   const wins = winsOf(readWins());
-  document.querySelectorAll("#groom-list .groom").forEach(function (row) {
-    const sound = row.dataset.room === "sound";
-    const open = sound ? wins >= SOUND_WINS : wins >= 1;
+  const open = wins >= SOUND_WINS;
+  const row = document.querySelector('#groom-list .groom[data-room="sound"]');
+  if (row) {
     row.classList.toggle("is-locked", !open);
     const note = row.querySelector(".groom-note");
-    if (!note) return;
-    if (sound) note.textContent = open ? "every track and every sound" : wins + " / " + SOUND_WINS + " wins";
-    else note.textContent = open ? "two lads and a sax" : "needs 1 win";
-  });
+    if (note) {
+      note.textContent = open
+        ? "every track and every sound"
+        : wins + " / " + SOUND_WINS + " wins";
+    }
+  }
   const line = document.getElementById("groom-now");
   if (line) {
-    line.textContent = soundUnlocked()
-      ? "both rooms are open"
+    line.textContent = open
+      ? "the soundcheck is open"
       : "wins: " + wins + " — soundcheck at " + SOUND_WINS;
   }
 }
@@ -424,8 +358,8 @@ const SHOP = {
       return "* Knocking on " + code + "... let's see who answers.";
     },
     noRoom: "* Nobody answered... there's no room like that.",
-    gacha: "* That room stays shut... come back once you've won one.",
-    sound: "* Soundcheck...? Four wins, and the speakers are yours.",
+    gacha: "* That room stays shut... come back once you've won two.",
+    sound: "* Soundcheck...? Two wins, and the speakers are yours.",
   },
   tem: {
     welcome: function () {
@@ -438,8 +372,8 @@ const SHOP = {
       return "* nok nok on " + code + "!!! tem bein door now...";
     },
     noRoom: "* NUUU!!! no room... tem sad now...",
-    gacha: "* LOKD!!!! u need 1 WIN first... then tem open... promise!!!",
-    sound: "* SOUNDCHEC!!! 4 WIN!!! u not 4!!! com bak latr!!!",
+    gacha: "* LOKD!!!! u need 2 WIN first... then tem open... promise!!!",
+    sound: "* SOUNDCHEC!!! 2 WIN!!! u not 2!!! com bak latr!!!",
   },
 };
 
@@ -493,8 +427,8 @@ function enter(name) {
   loadArt(screens[name]);
   if (name === "menu") {
     paintWinCount();
+    paintAdmin();
     selectOption("menu", 0);
-    gachaMusic(false);
     // once you have a win, temmie's stall is the one you walk back into
     showShop(winsOf(readWins()) >= 1 ? "tem" : "sunset");
     typeLine(document.getElementById("menu-line"), shopSays("welcome"));
@@ -504,6 +438,11 @@ function enter(name) {
     renderLobby();
   }
   if (name === "chars") renderChars();
+  if (name === "request") resetRequest();
+  if (name === "mail") renderMail();
+  if (name === "letter") paintLetter();
+  if (name === "fan") renderFan();
+  if (name === "chars") paintAdmin();
   if (name === "ach") {
     closeAchPanel();
     renderAchList();
@@ -521,7 +460,6 @@ function enter(name) {
     renderThemeVote();
   }
   if (name === "fight") renderFight();
-  if (name === "gacha") gachaMusic(true);
   if (name === "grooms") paintGrooms();
   if (name === "sound") renderSound();
 
@@ -530,8 +468,6 @@ function enter(name) {
     audio.fight(state.fightTheme || "alt");
     return;
   }
-  // the room keeps whatever the stall had playing, just ducked and lifted
-  if (name === "gacha") return;
   if (name === "menu") {
     if (temShop()) audio.shop();
     else audio.menu();
@@ -766,9 +702,577 @@ function renderChars() {
     status.textContent = unlocked ? "unlocked" : "locked";
     card.appendChild(status);
 
+    if (character.id === "rouxls") {
+      card.dataset.char = character.id;
+      card.addEventListener("click", tapRouxls);
+    }
+
     roster.appendChild(card);
   });
 }
+
+/* ---------- request a character ---------- */
+
+// a request is yours alone: it never leaves the phone, it is written down in
+// this browser so the shopkeeper can read it back later
+const REQUEST_KEY = "uwu-requests";
+const REQUEST_STEPS = {
+  1: "1 · pick a category",
+  2: "2 · how much detail?",
+  3: "3 · tell the shopkeeper",
+};
+const request = { category: null, type: null, step: 1 };
+
+function readRequests() {
+  try {
+    const raw = window.localStorage.getItem(REQUEST_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(saved)) return saved;
+  } catch (error) {
+    /* no storage here, nothing is kept */
+  }
+  return [];
+}
+
+function saveRequest(entry) {
+  const list = readRequests();
+  list.push(entry);
+  try {
+    window.localStorage.setItem(REQUEST_KEY, JSON.stringify(list));
+  } catch (error) {
+    /* the request just will not stick */
+  }
+}
+
+function resetRequest() {
+  request.category = null;
+  request.type = null;
+  request.step = 1;
+  ["req-name", "req-about", "req-attack-1", "req-attack-2"].forEach(function (id) {
+    const field = document.getElementById(id);
+    if (field) field.value = "";
+  });
+  const said = document.getElementById("req-said");
+  if (said) said.textContent = "";
+  paintRequest();
+}
+
+// one screen, three steps: the list that is showing is the step you are on
+function paintRequest() {
+  const step = request.step;
+  const detailed = request.type === "detailed";
+
+  const line = document.getElementById("req-step");
+  if (line) line.textContent = REQUEST_STEPS[step] || REQUEST_STEPS[1];
+
+  const cats = document.getElementById("req-cats");
+  const types = document.getElementById("req-types");
+  const form = document.getElementById("req-form");
+  const attacks = document.getElementById("req-attack-fields");
+  if (cats) cats.hidden = step !== 1;
+  if (types) types.hidden = step !== 2;
+  if (form) form.hidden = step !== 3;
+  if (attacks) attacks.hidden = !detailed;
+
+  const about = document.getElementById("req-about");
+  if (about) about.placeholder = detailed ? "description" : "basic info";
+
+  document.querySelectorAll("#req-cats .req-card").forEach(function (card) {
+    card.classList.toggle("is-picked", card.dataset.cat === request.category);
+  });
+  document.querySelectorAll("#req-types .req-card").forEach(function (card) {
+    card.classList.toggle("is-picked", card.dataset.type === request.type);
+  });
+}
+
+function stepBack() {
+  if (request.step > 1) {
+    request.step -= 1;
+    paintRequest();
+    return;
+  }
+  go("chars");
+}
+
+function sendRequest(event) {
+  event.preventDefault();
+  const name = document.getElementById("req-name").value.trim();
+  const about = document.getElementById("req-about").value.trim();
+  const first = document.getElementById("req-attack-1").value.trim();
+  const second = document.getElementById("req-attack-2").value.trim();
+  const said = document.getElementById("req-said");
+  const detailed = request.type === "detailed";
+
+  if (!name) {
+    said.textContent = "* a request needs a name.";
+    return;
+  }
+  if (!about) {
+    said.textContent = detailed
+      ? "* what are they like? give them a description."
+      : "* tell the shopkeeper who they are first.";
+    return;
+  }
+  if (detailed && (!first || !second)) {
+    said.textContent = "* detailed needs two attacks, not one.";
+    return;
+  }
+
+  saveRequest({
+    id: newId("r"),
+    category: request.category,
+    type: request.type,
+    name: name,
+    about: about,
+    attacks: detailed ? [first, second] : [],
+    at: Date.now(),
+  });
+
+  said.textContent = "* " + name + " is written down. the shopkeeper will read it.";
+  ["req-name", "req-about", "req-attack-1", "req-attack-2"].forEach(function (id) {
+    document.getElementById(id).value = "";
+  });
+}
+
+document.querySelectorAll("#req-cats .req-card").forEach(function (card) {
+  card.addEventListener("click", function () {
+    request.category = card.dataset.cat;
+    request.step = 2;
+    paintRequest();
+  });
+});
+
+document.querySelectorAll("#req-types .req-card").forEach(function (card) {
+  card.addEventListener("click", function () {
+    request.type = card.dataset.type;
+    request.step = 3;
+    paintRequest();
+  });
+});
+
+(function wireRequest() {
+  const form = document.getElementById("req-form");
+  if (form) form.addEventListener("submit", sendRequest);
+  const back = document.getElementById("req-back");
+  if (back) back.addEventListener("click", stepBack);
+})();
+
+/* ---------- admin mode ---------- */
+
+// three taps on rouxls in the characters screen is the back door: it turns the
+// fan requests button on for this phone, and three more turn it off again
+const ADMIN_KEY = "uwu-admin";
+
+function isAdmin() {
+  try {
+    return window.localStorage.getItem(ADMIN_KEY) === "on";
+  } catch (error) {
+    return false;
+  }
+}
+
+function setAdmin(on) {
+  try {
+    if (on) window.localStorage.setItem(ADMIN_KEY, "on");
+    else window.localStorage.removeItem(ADMIN_KEY);
+  } catch (error) {
+    /* no storage here, admin mode lasts the visit only */
+  }
+  paintAdmin();
+}
+
+function paintAdmin() {
+  const button = document.querySelector('[data-action="fan"]');
+  if (button) button.hidden = !isAdmin();
+  const write = document.querySelector(".mail-write");
+  if (write) write.hidden = !isAdmin();
+}
+
+let rouxlsTaps = 0;
+let rouxlsTimer = 0;
+
+function tapRouxls() {
+  rouxlsTaps += 1;
+  window.clearTimeout(rouxlsTimer);
+  rouxlsTimer = window.setTimeout(function () {
+    rouxlsTaps = 0;
+  }, 1200);
+  if (rouxlsTaps >= 3) {
+    rouxlsTaps = 0;
+    window.clearTimeout(rouxlsTimer);
+    setAdmin(!isAdmin());
+  }
+}
+
+/* ---------- mail ---------- */
+
+const MAIL_KEY = "uwu-mail";
+const UPLOAD_HOST = "https://rouxls-vs-king-rooms.onrender.com";
+
+const letter = { to: "all", requestId: null, requestName: null, file: null, preview: null };
+
+function newId(prefix) {
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function readMail() {
+  try {
+    const raw = window.localStorage.getItem(MAIL_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(saved)) return saved;
+  } catch (error) {
+    /* no storage here, nothing is kept */
+  }
+  return [];
+}
+
+function saveMail(list) {
+  try {
+    window.localStorage.setItem(MAIL_KEY, JSON.stringify(list));
+  } catch (error) {
+    /* the mail just will not stick */
+  }
+}
+
+function requestById(id) {
+  return (
+    readRequests().filter(function (req) {
+      return req.id === id;
+    })[0] || null
+  );
+}
+
+function markAnswered(id) {
+  const list = readRequests();
+  const found = list.filter(function (req) {
+    return req.id === id;
+  })[0];
+  if (!found) return;
+  found.answered = true;
+  try {
+    window.localStorage.setItem(REQUEST_KEY, JSON.stringify(list));
+  } catch (error) {
+    /* the flag just will not stick */
+  }
+}
+
+// everyone, then one row per request: picking one replaces the other, because
+// a mail leaves for one place only
+function mailRecipients() {
+  const list = [{ id: "all", name: "everyone", note: "every requester on this phone" }];
+  readRequests().forEach(function (req) {
+    if (!req.id) return;
+    list.push({
+      id: req.id,
+      name: req.name || "unnamed request",
+      note: req.type === "detailed" ? "a detailed request" : "a simple request",
+    });
+  });
+  return list;
+}
+
+function renderMail() {
+  paintAdmin();
+  const list = document.getElementById("mail-list");
+  const empty = document.getElementById("mail-empty");
+  if (!list) return;
+  const mail = readMail().slice().reverse();
+  list.textContent = "";
+  if (empty) empty.hidden = mail.length > 0;
+
+  mail.forEach(function (item) {
+    const row = document.createElement("li");
+    row.className = "mail-row";
+
+    const head = document.createElement("div");
+    head.className = "mail-head";
+    const to = document.createElement("span");
+    to.className = "mail-to";
+    const target = item.to === "all" ? "everyone" : item.requestName || "a requester";
+    to.textContent = "to " + target;
+    head.appendChild(to);
+
+    const when = document.createElement("span");
+    when.className = "mail-when";
+    when.textContent = new Date(item.at || Date.now()).toLocaleDateString();
+    head.appendChild(when);
+    row.appendChild(head);
+
+    if (item.body) {
+      const body = document.createElement("p");
+      body.className = "mail-body";
+      body.textContent = item.body;
+      row.appendChild(body);
+    }
+
+    if (item.att && item.att.url) {
+      // the link itself is never written out: the picture is the attachment
+      const frame = document.createElement("div");
+      frame.className = "mail-att";
+      const img = document.createElement("img");
+      img.src = item.att.url;
+      img.alt = item.att.name || "attachment";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.draggable = false;
+      frame.appendChild(img);
+      const tag = document.createElement("span");
+      tag.className = "mail-att-name";
+      tag.textContent = item.att.name || "picture";
+      frame.appendChild(tag);
+      row.appendChild(frame);
+    }
+
+    list.appendChild(row);
+  });
+}
+
+function paintLetter() {
+  const list = document.getElementById("mail-to");
+  if (!list) return;
+  list.textContent = "";
+  mailRecipients().forEach(function (who) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "opt req-card mail-pick" + (who.id === letter.to ? " is-picked" : "");
+
+    const name = document.createElement("span");
+    name.className = "req-name";
+    name.textContent = who.name;
+
+    const note = document.createElement("span");
+    note.className = "req-note";
+    note.textContent = who.note;
+    button.appendChild(name);
+    button.appendChild(note);
+
+    button.addEventListener("click", function () {
+      letter.to = who.id;
+      letter.requestId = who.id === "all" ? null : who.id;
+      letter.requestName = who.id === "all" ? null : who.name;
+      paintLetter();
+    });
+    list.appendChild(button);
+  });
+
+  const preview = document.getElementById("letter-preview");
+  const attName = document.getElementById("letter-att-name");
+  if (preview && attName) {
+    if (letter.preview) {
+      preview.hidden = false;
+      preview.src = letter.preview;
+      attName.textContent = letter.file ? letter.file.name || "picture" : "";
+    } else {
+      preview.hidden = true;
+      preview.removeAttribute("src");
+      attName.textContent = "";
+    }
+  }
+}
+
+function openLetter(options) {
+  const opts = options || {};
+  letter.to = opts.requestId || "all";
+  letter.requestId = opts.requestId || null;
+  letter.requestName = opts.requestName || null;
+  letter.file = null;
+  if (letter.preview) {
+    URL.revokeObjectURL(letter.preview);
+    letter.preview = null;
+  }
+  const body = document.getElementById("letter-body");
+  if (body) body.value = "";
+  const said = document.getElementById("letter-said");
+  if (said) said.textContent = "";
+  const input = document.getElementById("letter-input");
+  if (input) input.value = "";
+  paintLetter();
+  go("letter");
+}
+
+// the picture goes to catbox and only its link comes back: the phone keeps the
+// preview, not the file, so a mailbox never eats the storage on this device
+async function uploadToCatbox(file) {
+  try {
+    const res = await fetch(
+      UPLOAD_HOST + "/upload?name=" + encodeURIComponent(file.name || "picture"),
+      {
+        method: "POST",
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      }
+    );
+    const data = await res.json();
+    if (data && data.ok && data.url) return data.url;
+    return null;
+  } catch (error) {
+    return null;
+  }
+}
+
+async function sendLetter(event) {
+  event.preventDefault();
+  const said = document.getElementById("letter-said");
+  if (!said) return;
+  if (!isAdmin()) {
+    said.textContent = "* only the shopkeeper sends mail.";
+    return;
+  }
+
+  const body = document.getElementById("letter-body").value.trim();
+  if (!body && !letter.file) {
+    said.textContent = "* write something, or attach a picture.";
+    return;
+  }
+
+  let att = null;
+  if (letter.file) {
+    said.textContent = "* handing the picture to the cat...";
+    const url = await uploadToCatbox(letter.file);
+    if (!url) {
+      said.textContent = "* the cat did not take it. try again in a moment.";
+      return;
+    }
+    att = { url: url, name: letter.file.name || "picture", type: letter.file.type || "" };
+  }
+
+  const mail = readMail();
+  mail.push({
+    id: newId("m"),
+    to: letter.requestId || "all",
+    requestName: letter.requestName || null,
+    body: body,
+    att: att,
+    at: Date.now(),
+  });
+  saveMail(mail);
+  if (letter.requestId) markAnswered(letter.requestId);
+
+  letter.file = null;
+  if (letter.preview) {
+    URL.revokeObjectURL(letter.preview);
+    letter.preview = null;
+  }
+  const input = document.getElementById("letter-input");
+  if (input) input.value = "";
+  document.getElementById("letter-body").value = "";
+  said.textContent = "* sent.";
+  paintLetter();
+  window.setTimeout(function () {
+    if (state.screen === "letter") {
+      renderMail();
+      go("mail");
+    }
+  }, 700);
+}
+
+function removeRequest(id) {
+  const list = readRequests().filter(function (req) {
+    return req.id !== id;
+  });
+  try {
+    window.localStorage.setItem(REQUEST_KEY, JSON.stringify(list));
+  } catch (error) {
+    /* the list just will not stick */
+  }
+  renderFan();
+}
+
+function renderFan() {
+  paintAdmin();
+  if (!isAdmin()) return;
+  const list = document.getElementById("fan-list");
+  const said = document.getElementById("fan-said");
+  if (!list) return;
+  const requests = readRequests().slice().reverse();
+  list.textContent = "";
+  if (said) said.textContent = requests.length ? "" : "* no requests yet.";
+
+  requests.forEach(function (req) {
+    const row = document.createElement("li");
+    row.className = "fan-row";
+
+    const head = document.createElement("div");
+    head.className = "fan-head";
+    const name = document.createElement("span");
+    name.className = "fan-name";
+    name.textContent = req.name || "unnamed";
+    const meta = document.createElement("span");
+    meta.className = "fan-meta";
+    meta.textContent = [req.category, req.type, req.answered ? "answered" : "new"]
+      .filter(Boolean)
+      .join(" · ");
+    head.appendChild(name);
+    head.appendChild(meta);
+    row.appendChild(head);
+
+    if (req.about) {
+      const about = document.createElement("p");
+      about.className = "fan-about";
+      about.textContent = req.about;
+      row.appendChild(about);
+    }
+
+    if (req.attacks && req.attacks.length) {
+      const attacks = document.createElement("ul");
+      attacks.className = "fan-attacks";
+      req.attacks.forEach(function (attack) {
+        const item = document.createElement("li");
+        item.textContent = attack;
+        attacks.appendChild(item);
+      });
+      row.appendChild(attacks);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "fan-actions";
+
+    const reply = document.createElement("button");
+    reply.type = "button";
+    reply.className = "opt fan-reply";
+    reply.textContent = "reply";
+    reply.addEventListener("click", function () {
+      openLetter({ requestId: req.id, requestName: req.name });
+    });
+    actions.appendChild(reply);
+
+    const drop = document.createElement("button");
+    drop.type = "button";
+    drop.className = "opt fan-drop";
+    drop.textContent = "delete";
+    drop.addEventListener("click", function () {
+      removeRequest(req.id);
+    });
+    actions.appendChild(drop);
+
+    row.appendChild(actions);
+    list.appendChild(row);
+  });
+}
+
+paintAdmin();
+
+(function wireMail() {
+  const form = document.getElementById("letter-form");
+  if (form) form.addEventListener("submit", sendLetter);
+  const back = document.getElementById("letter-back");
+  if (back) back.addEventListener("click", function () {
+    renderMail();
+    go("mail");
+  });
+  const pick = document.getElementById("letter-file");
+  const input = document.getElementById("letter-input");
+  if (pick && input) pick.addEventListener("click", function () { input.click(); });
+  if (input) {
+    input.addEventListener("change", function () {
+      const file = input.files && input.files[0];
+      letter.file = file || null;
+      if (letter.preview) URL.revokeObjectURL(letter.preview);
+      letter.preview = file ? URL.createObjectURL(file) : null;
+      paintLetter();
+    });
+  }
+})();
 
 function updateCards(firstId, secondId) {
   [
@@ -1103,9 +1607,22 @@ function act(action) {
     go("menu");
   }
   if (action === "characters") go("chars");
+  if (action === "request") go("request");
+  if (action === "mail") go("mail");
+  if (action === "write") {
+    if (!isAdmin()) return;
+    openLetter();
+    return;
+  }
+  if (action === "fan") {
+    if (!isAdmin()) return;
+    renderFan();
+    go("fan");
+    return;
+  }
   if (action === "achievements") go("ach");
   if (action === "gacha") {
-    if (!gachaUnlocked()) {
+    if (!soundUnlocked()) {
       typeLine(codeLine(), shopSays("gacha"));
       return;
     }
@@ -1116,12 +1633,6 @@ function act(action) {
   if (action === "gacha-rooms") {
     paintGrooms();
     go("grooms");
-    return;
-  }
-  if (action === "room-tem") {
-    paintGacha();
-    unlockAch("saxfull");
-    go("gacha");
     return;
   }
   if (action === "room-sound") {
@@ -1212,6 +1723,8 @@ function act(action) {
 window.addEventListener("keydown", function (event) {
   if (state.screen === "boot") return;
   if (state.mini) return;
+  // typing a request is not arrow-key navigation: leave the fields alone
+  if (event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA")) return;
 
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();

@@ -33,6 +33,8 @@
           <button class="opt menu-choice" type="button" data-action="characters">characters</button>
         </div>
         <button class="opt menu-choice" type="button" data-action="gacha">gacha rooms</button>
+        <button class="opt menu-choice" type="button" data-action="mail">mail</button>
+        <button class="opt menu-choice fan-open" type="button" data-action="fan" hidden>fan requests</button>
         <button class="opt menu-choice" type="button" data-action="achievements">achievements</button>
       </div>
     </div>
@@ -68,35 +70,67 @@
   <section id="screen-chars" class="screen board" aria-label="characters">
     <h1 class="title">characters</h1>
     <div class="roster" id="char-roster"></div>
+    <button class="opt req-add" type="button" data-action="request" aria-label="request a character">+</button>
     <div class="box options wide">
       <button class="opt sel" type="button" data-action="menu">back to menu</button>
     </div>
   </section>
 
-  <section id="screen-gacha" class="screen gacha" aria-label="gacha room">
-    <div class="gacha-room" id="gacha-room">
-      <div class="gacha-art">
-        <img class="gacha-bg" data-src="assets/gacha-bg.jpg" alt="" draggable="false">
-        <button class="guy-pair big" type="button" data-pair="1" aria-label="the two in the middle">
-          <img class="guy" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
-          <img class="guy flip" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
-        </button>
-        <button class="guy-pair small" type="button" data-pair="2" aria-label="the two by the counter">
-          <img class="guy" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
-          <img class="guy flip" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
-        </button>
-      </div>
+  <section id="screen-request" class="screen board request" aria-label="request a character">
+    <h1 class="title">request a character</h1>
+    <p class="req-step" id="req-step">1 &middot; pick a category</p>
+
+    <div class="req-list" id="req-cats">
+      <button class="opt req-card" type="button" data-cat="boss">
+        <span class="req-name">a boss</span>
+        <span class="req-note">someone with a fight in them</span>
+      </button>
+      <button class="opt req-card" type="button" data-cat="secret">
+        <span class="req-name">a secret boss</span>
+        <span class="req-note">the one hidden at the end</span>
+      </button>
+      <button class="opt req-card" type="button" data-cat="shop">
+        <span class="req-name">a shopkeeper</span>
+        <span class="req-note">someone with a counter and a line</span>
+      </button>
+      <button class="opt req-card" type="button" data-cat="minion">
+        <span class="req-name">a minion</span>
+        <span class="req-note">one of the small ones</span>
+      </button>
+      <button class="opt req-card" type="button" data-cat="other">
+        <span class="req-name">something else</span>
+        <span class="req-note">anything that does not fit</span>
+      </button>
     </div>
-    <button class="opt gacha-back" type="button" data-action="gacha-rooms" aria-label="back to the rooms">&#8592;</button>
+
+    <div class="req-list" id="req-types" hidden>
+      <button class="opt req-card" type="button" data-type="simple">
+        <span class="req-name">simple</span>
+        <span class="req-note">a name and the basics</span>
+      </button>
+      <button class="opt req-card" type="button" data-type="detailed">
+        <span class="req-name">detailed</span>
+        <span class="req-note">a name, a description, and at least 2 attacks</span>
+      </button>
+    </div>
+
+    <form class="req-form" id="req-form" autocomplete="off" hidden>
+      <input class="req-input" id="req-name" type="text" maxlength="40" placeholder="character name" aria-label="character name" spellcheck="false">
+      <textarea class="req-input req-about" id="req-about" maxlength="240" rows="3" placeholder="basic info" aria-label="basic information" spellcheck="false"></textarea>
+      <div class="req-attack-fields" id="req-attack-fields" hidden>
+        <input class="req-input" id="req-attack-1" type="text" maxlength="60" placeholder="attack 1" aria-label="first attack" spellcheck="false">
+        <input class="req-input" id="req-attack-2" type="text" maxlength="60" placeholder="attack 2" aria-label="second attack" spellcheck="false">
+      </div>
+      <p class="req-said" id="req-said" aria-live="polite"></p>
+      <button class="opt req-send" type="submit">send the request</button>
+    </form>
+
+    <button class="opt back" id="req-back" type="button">back</button>
   </section>
 
   <section id="screen-grooms" class="screen board grooms" aria-label="gacha rooms">
     <h1 class="title">gacha rooms</h1>
     <div class="groom-list" id="groom-list">
-      <button class="opt groom" type="button" data-action="room-tem" data-room="tem">
-        <span class="groom-name">the tem room</span>
-        <span class="groom-note">two lads and a sax</span>
-      </button>
       <button class="opt groom" type="button" data-action="room-sound" data-room="sound">
         <span class="groom-name">soundcheck</span>
         <span class="groom-note">every track and every sound</span>
@@ -123,6 +157,40 @@
       <span class="ach-panel-name" id="ach-panel-name"></span>
       <p class="ach-panel-bio" id="ach-panel-bio"></p>
     </aside>
+  </section>
+
+
+  <section id="screen-mail" class="screen board mail" aria-label="mail">
+    <h1 class="title">mail</h1>
+    <p class="mail-empty" id="mail-empty">no mail yet.</p>
+    <ul class="mail-list" id="mail-list"></ul>
+    <button class="opt mail-write" type="button" data-action="write" hidden>write a mail</button>
+    <button class="opt back" type="button" data-action="menu">back to menu</button>
+  </section>
+
+  <section id="screen-letter" class="screen board letter" aria-label="write a mail">
+    <h1 class="title">write a mail</h1>
+    <p class="req-step">send to</p>
+    <div class="req-list" id="mail-to"></div>
+    <form class="req-form" id="letter-form" autocomplete="off">
+      <textarea class="req-input req-about" id="letter-body" maxlength="600" rows="4" placeholder="what do you want to say?" aria-label="mail body" spellcheck="false"></textarea>
+      <div class="letter-att">
+        <button class="opt letter-file" type="button" id="letter-file">attach a picture</button>
+        <img class="letter-preview" id="letter-preview" alt="" hidden>
+        <span class="letter-att-name" id="letter-att-name"></span>
+      </div>
+      <input id="letter-input" type="file" accept="image/*" hidden>
+      <p class="req-said" id="letter-said" aria-live="polite"></p>
+      <button class="opt req-send" type="submit">send</button>
+    </form>
+    <button class="opt back" id="letter-back" type="button">back</button>
+  </section>
+
+  <section id="screen-fan" class="screen board fan" aria-label="fan requests">
+    <h1 class="title">fan requests</h1>
+    <ul class="fan-list" id="fan-list"></ul>
+    <p class="req-said" id="fan-said"></p>
+    <button class="opt back" type="button" data-action="menu">back to menu</button>
   </section>
 
   <section id="screen-select" class="screen board" aria-label="character select">
