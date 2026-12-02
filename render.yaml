@@ -4,6 +4,13 @@ services:
     name: rouxls-vs-king
     runtime: static
     staticPublishPath: ./
+    # art, music and video keep for an hour in the phone's cache: fifty fresh
+    # round trips on every open is most of what "slow to load" was. code and
+    # html keep the default revalidation, so a new build shows up at once
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=3600
 
   # Room relay for online play: one WebSocket room per match, two players each.
   - type: web

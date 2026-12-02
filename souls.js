@@ -69,33 +69,20 @@ const audio = (function () {
 
   let warmedUp = false;
 
+  // only the stall's own track comes down up front. every theme and every sound
+  // used to be fetched at once on the first tap, which is seven megabytes of
+  // music nobody had asked to hear, on a phone, before the menu had drawn
   function warm() {
     if (warmedUp) return;
     warmedUp = true;
-    const order = [
-      THEMES.menu,
-      THEMES.rouxls,
-      THEMES.king,
-      THEMES.queen,
-      THEMES.lancer,
-      THEMES.tem,
-      THEMES.jevil,
-      THEMES.win,
-      THEMES.laugh,
-      THEMES.shoot,
-      THEMES.vanish,
-      THEMES.spit,
-      THEMES.gacha,
-      THEMES.flash,
-      THEMES.dig,
-      THEMES.box,
-      THEMES.ult,
-    ];
-    order.forEach(function (path, i) {
-      window.setTimeout(function () {
-        prefetch(path);
-      }, 500 + i * 200);
-    });
+    prefetch(THEMES.menu);
+  }
+
+  // a theme is fetched the moment its character is picked, so the fight's music
+  // is already waiting by the time the first turn starts
+  function warmTheme(id) {
+    const path = THEMES[id];
+    if (path) prefetch(path);
   }
 
   function startNow() {
@@ -575,6 +562,7 @@ const audio = (function () {
   return {
     ensure: ensure,
     warm: warm,
+    warmTheme: warmTheme,
     startNow: startNow,
     menu: menu,
     shop: shop,

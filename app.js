@@ -791,6 +791,10 @@ function updateCards(firstId, secondId) {
 }
 
 function pick(id) {
+  // the character's theme starts down the wire as soon as it is chosen, instead
+  // of every theme in the game being fetched when the page opens
+  if (audio && audio.warmTheme) audio.warmTheme(id);
+
   if (NET.online) {
     const me = NET.mine();
     if (state.picks[NET.other()] === id) return;
