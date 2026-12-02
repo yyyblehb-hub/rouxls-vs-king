@@ -1012,8 +1012,18 @@ body {
   overflow: hidden;
   border: 3px solid var(--edge);
   touch-action: none;
-  /* the 100-frame battle backdrop, looping behind every attack */
-  background: #05030a url("assets/battle-bg.webp") center / cover no-repeat;
+  /* the battle backdrop: a crisp 50px grid drawn by the browser, so it stays
+     sharp on a phone and on a 4k monitor instead of a stretched bitmap */
+  background-color: #030105;
+  background-image: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(130, 66, 148, 0.16),
+      rgba(130, 66, 148, 0) 62%
+    ),
+    linear-gradient(rgba(146, 78, 160, 0.17) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(146, 78, 160, 0.17) 1px, transparent 1px);
+  background-size: 100% 100%, 50px 50px, 50px 50px;
+  background-position: 0 0, 26px 34px, 26px 34px;
 }
 
 .ch-result {
@@ -3113,4 +3123,108 @@ textarea {
 
 .ach-toast-name {
   font-size: clamp(14px, 2.1vmin, 19px);
+}
+
+/* ---------- pc / laptop: the phone layout in a proper frame ---------- */
+
+/* no desktop rules existed at all: every screen was sized off the phone's vmin
+   and simply stretched to fill the monitor. here the whole game gets a centred
+   frame and the menu becomes the same column as a phone, only bigger. */
+@media (min-width: 760px) and (min-height: 520px) {
+  .screen {
+    padding-left: max(clamp(10px, 1.6vmin, 20px), calc((100vw - 1080px) / 2));
+    padding-right: max(clamp(10px, 1.6vmin, 20px), calc((100vw - 1080px) / 2));
+  }
+
+  /* the menu: one column, everything on screen at once */
+  #screen-menu {
+    height: 100dvh;
+    padding: 0 0 6px;
+    overflow: hidden;
+    justify-content: center;
+  }
+
+  #screen-menu .menu-boxes,
+  #screen-menu .menu-bottom {
+    width: min(100%, 780px);
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  #screen-menu .stage {
+    flex: 1 1 auto;
+    width: min(100%, 780px);
+    min-height: 0;
+    max-height: min(46vh, 420px);
+    margin: clamp(8px, 1.4vmin, 16px) auto 0;
+    aspect-ratio: auto;
+  }
+
+  #screen-menu .menu-bottom {
+    flex: 0 0 auto;
+    margin-top: clamp(8px, 1.4vmin, 16px);
+  }
+
+  /* leave is the last row of the column instead of floating over it */
+  #screen-menu .menu-leave {
+    position: static;
+    width: min(100%, 780px);
+    margin: clamp(6px, 1.2vmin, 12px) auto 0;
+    min-height: clamp(40px, 5.2vh, 52px);
+  }
+
+  /* the fight screen stays a tidy column instead of two bars in a void */
+  .fight .arena {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+
+  /* the attack arena is one centred box, not a stretched phone */
+  .challenge {
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* and it stops growing once it is already big enough to play in */
+  .ch-stage {
+    max-height: min(74vh, 700px);
+  }
+
+  .challenge .ch-head,
+  .challenge .ch-hud,
+  .challenge .ch-note,
+  .ch-stage {
+    width: min(100%, 940px);
+  }
+
+  /* lists stop widening with the monitor */
+  .ach-list {
+    width: min(520px, 100%);
+  }
+
+  /* the whole roster fits on one row instead of spilling into a second */
+  .players {
+    gap: clamp(16px, 4vw, 60px);
+  }
+
+  .pcard {
+    width: clamp(120px, 12vw, 150px);
+  }
+
+  .picon {
+    height: clamp(84px, 10vw, 120px);
+  }
+
+  .roster {
+    gap: clamp(12px, 2vw, 28px);
+  }
+
+  .rchar {
+    width: clamp(124px, 13vw, 164px);
+    padding: 8px;
+  }
+
+  .board {
+    gap: clamp(10px, 2vh, 26px);
+  }
 }

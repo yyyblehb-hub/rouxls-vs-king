@@ -2184,7 +2184,7 @@ function makeSpit(stage, api) {
   let invuln = 0;
   let hits = 0;
   let damage = 0;
-  let cd = 0.5;
+  let cd = 0.35;
 
   // the box, measured inside the stage, so shots can start outside a wall
   function area() {
@@ -2205,7 +2205,9 @@ function makeSpit(stage, api) {
 
     const el = document.createElement("img");
     el.className = "jv-spit";
-    el.src = left ? "assets/jevil-left.png" : "assets/jevil-right.png";
+    // his art is named for the way he is turned, not the wall he stands at: a
+    // jevil facing right is the one that belongs against the box's left wall.
+    el.src = left ? "assets/jevil-right.png" : "assets/jevil-left.png";
     el.alt = "";
     el.draggable = false;
     el.style.width = size + "px";
@@ -2234,7 +2236,8 @@ function makeSpit(stage, api) {
     const heartX = box.left + soul.x;
     const heartY = box.top + soul.y;
     const base = Math.atan2(heartY - mouthY, heartX - mouthX);
-    const speed = Math.max(320, soul.w * 1.7);
+    // a wide arena must not turn his shots into a slow crawl
+    const speed = Math.max(380, soul.w * 1.7, box.w * 0.6);
     const wide = clamp(box.w * 0.1, 16, 48);
 
     [-0.3, 0, 0.3].forEach(function (spread) {
@@ -2271,17 +2274,17 @@ function makeSpit(stage, api) {
       if (cd <= 0) spawn();
     } else {
       sprite.t += delta;
-      // half a second of him, then the volley
-      if (!sprite.fired && sprite.t >= 0.5) {
+      // a moment of him, then the volley
+      if (!sprite.fired && sprite.t >= 0.4) {
         sprite.fired = true;
         fire();
       }
       if (sprite.fired) {
         sprite.life += delta;
-        if (sprite.life > 0.45) {
+        if (sprite.life > 0.3) {
           sprite.el.remove();
           sprite = null;
-          cd = 1.05;
+          cd = 0.7;
         }
       }
     }
