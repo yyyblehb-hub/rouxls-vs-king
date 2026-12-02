@@ -1738,9 +1738,11 @@ body {
   background-color: #000;
 }
 
+/* no frame at all: the last dodge is the whole screen, and the black comes
+   from the fade, never from a box */
 .ch-delusion .sb-box {
-  border-color: #2a2438;
-  background: #000;
+  border-color: transparent;
+  background: transparent;
 }
 
 /* every piece of furniture goes except the hp bar: it has to drain live */
@@ -1850,6 +1852,16 @@ body {
   z-index: 3;
 }
 
+/* the intro is this and only this: the whole screen falling away to black */
+.dk-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
 /* the last knife's impact: the screen goes white for a blink */
 .dk-flash {
   position: absolute;
@@ -1860,28 +1872,44 @@ body {
   z-index: 7;
 }
 
-.tired-line {
+/* his knives are spent: just a little blue line down at the bottom */
+.dk-tired {
   position: absolute;
   left: 0;
   right: 0;
-  top: 46%;
+  bottom: 7px;
   margin: 0;
   text-align: center;
-  color: #ffffff;
-  font-size: clamp(18px, 4vmin, 42px);
-  text-shadow: 0 0 12px #000;
-  z-index: 8;
+  color: #5aa9ff;
+  font-size: clamp(8px, 1.5vmin, 12px);
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+  z-index: 9;
   pointer-events: none;
 }
 
-.tired-line b {
-  color: #3fa9f5;
+/* pirouette: the marked side's next dodge is spent inside the same sick swirl
+   minecraft lays over its nausea — the portal texture drifting across a screen
+   that will not stop turning */
+.ch-stage.ch-whirl {
+  animation: ch-whirl 0.75s linear infinite,
+    ch-whirl-lurch 1.15s ease-in-out infinite;
 }
 
-/* pirouette: the marked side's next dodge whirls, very hard */
-.ch-stage.ch-whirl {
-  animation: ch-whirl 0.6s linear infinite,
-    ch-whirl-lurch 1.15s ease-in-out infinite;
+.ch-stage.ch-whirl::after {
+  content: "";
+  position: absolute;
+  inset: -55%;
+  z-index: 12;
+  pointer-events: none;
+  background: url("assets/nausea.png") repeat;
+  background-size: 230px 230px;
+  mix-blend-mode: screen;
+  opacity: 0.8;
+  /* it has to stay still while the arena turns underneath it, so it turns back
+     at exactly the same rate, and drifts the whole time */
+  animation: ch-nausea-undo 0.75s linear infinite reverse,
+    ch-nausea-drift 2.6s linear infinite;
 }
 
 @keyframes ch-whirl {
@@ -1908,6 +1936,24 @@ body {
   }
   80% {
     scale: 1.06;
+  }
+}
+
+@keyframes ch-nausea-undo {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ch-nausea-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 230px 230px;
   }
 }
 

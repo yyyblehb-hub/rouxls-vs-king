@@ -676,7 +676,23 @@ function createSoulBox(stage, api, options) {
   const mirror = !!(api && api.mirror);
   const box = document.createElement("div");
   box.className = "sb-box";
-  box.style.inset = (opts.pad || 0.06) * 100 + "%";
+  // some attacks bring their own shape: a wide letterbox, a square, a tall one
+  if (opts.rect) {
+    const rect = opts.rect;
+    box.style.inset = "auto";
+    box.style.left = rect.x * 100 + "%";
+    box.style.top = rect.y * 100 + "%";
+    box.style.width = rect.w * 100 + "%";
+    if (rect.aspect) {
+      // a real square, whatever shape the phone's stage is
+      box.style.height = "auto";
+      box.style.aspectRatio = String(rect.aspect);
+    } else {
+      box.style.height = rect.h * 100 + "%";
+    }
+  } else {
+    box.style.inset = (opts.pad || 0.06) * 100 + "%";
+  }
 
   const dug = soulCanDig();
   const heart = document.createElement("div");
@@ -957,6 +973,14 @@ function createSoulBox(stage, api, options) {
 /* ============================================================
    rouxls: the duck (15 tp)
    ============================================================ */
+
+/* the box every one of his dodges uses, measured off the real fight: a square
+   floating in the upper middle, with the rest of the arena left open around it */
+const JEVIL_BOX = { x: 0.18, y: 0.18, w: 0.64, aspect: 1 };
+
+function jevilSoul(stage, api) {
+  return createSoulBox(stage, api, { rect: JEVIL_BOX });
+}
 
 function makeDuck(stage, api) {
   stage.classList.add("ch-soul");
@@ -2151,7 +2175,7 @@ function makeChainShot(stage, api) {
 
 function makeSpit(stage, api) {
   stage.classList.add("ch-soul");
-  const soul = createSoulBox(stage, api);
+  const soul = jevilSoul(stage, api);
   const boxEl = soul.box;
 
   const DAMAGE = 2;
@@ -2186,8 +2210,10 @@ function makeSpit(stage, api) {
     el.draggable = false;
     el.style.width = size + "px";
 
-    // all the way outside the wall, any height the box allows
-    const x = left ? box.left - size * 0.66 : box.left + box.w - size * 0.34;
+    // all the way outside the wall, any height the box allows, but his sprite
+    // never gets cut off by the edge of the screen
+    const want = left ? box.left - size * 0.66 : box.left + box.w - size * 0.34;
+    const x = clamp(want, 2, Math.max(2, stage.clientWidth - size - 2));
     const y = box.top + Math.random() * Math.max(1, box.h - size * 0.7);
 
     el.style.transform = "translate(" + x + "px," + y + "px)";
@@ -2327,7 +2353,16 @@ function makeSpit(stage, api) {
 
 function makeCarousel(stage, api) {
   stage.classList.add("ch-soul");
-  const soul = createSoulBox(stage, api);
+  const soul = jevilSoul(stage, api);
+  const boxEl = soul.box;
+
+  // the ring lives over the whole arena, not clipped inside the box: horses and
+  // ducks sweep past the outside of it exactly like they do in the real fight
+  function area() {
+    const rect = boxEl.getBoundingClientRect();
+    const outer = stage.getBoundingClientRect();
+    return { x: rect.left - outer.left, y: rect.top - outer.top };
+  }
 
   const DAMAGE = 2;
   const HORSES = ["assets/jevil-horse.png", "assets/jevil-horse2.png"];
@@ -2343,7 +2378,7 @@ function makeCarousel(stage, api) {
     el.alt = "";
     el.draggable = false;
     if (hidden) el.style.display = "none";
-    soul.box.appendChild(el);
+    stage.appendChild(el);
     items.push({
       el: el,
       ring: ring,
@@ -2363,6 +2398,7 @@ function makeCarousel(stage, api) {
 
   // one ring, seen from the side: it swings across and bobs as it turns
   function place(item) {
+    const at = area();
     if (item.hidden) {
       if (t < 8) return;
       item.hidden = false;
@@ -2373,17 +2409,15 @@ function makeCarousel(stage, api) {
     const a = item.a0 + t * 1.05 * dir;
     const depth = Math.cos(a);
     const scale = 0.55 + 0.45 * ((depth + 1) / 2);
-    const base = clamp(
-      Math.min(soul.w, soul.h) * (item.ring === 0 ? 0.36 : 0.27),
-      34,
-      130
-    );
+    const span = Math.min(soul.w, soul.h);
+    const base = clamp(span * (item.ring === 0 ? 0.3 : 0.24), 30, 130);
     const size = base * scale;
-    const x = soul.w / 2 + Math.sin(a) * soul.w * 0.66 - size / 2;
-    const y =
-      (item.ring === 0 ? soul.h * 0.28 : soul.h * 0.68) +
-      Math.sin(a * 2) * soul.h * 0.09 -
-      size * 0.5;
+    // a real ring around the box, not a band across it: they come round the top,
+    // down the sides and under it, and swing outside the walls on the way
+    const rx = soul.w * (item.ring === 0 ? 0.64 : 0.9);
+    const ry = soul.h * (item.ring === 0 ? 0.52 : 0.74);
+    const x = soul.w / 2 + Math.sin(a) * rx - size / 2;
+    const y = soul.h / 2 + depth * ry - size / 2;
 
     item.x = x;
     item.y = y;
@@ -2392,7 +2426,8 @@ function makeCarousel(stage, api) {
     item.el.style.width = size + "px";
     item.el.style.zIndex = String(Math.round(scale * 10));
     item.el.style.opacity = String(0.5 + 0.5 * scale);
-    item.el.style.transform = "translate(" + x + "px," + y + "px)";
+    item.el.style.transform =
+      "translate(" + (x + at.x) + "px," + (y + at.y) + "px)";
   }
 
   function tick(delta) {
@@ -2440,7 +2475,16 @@ function makeCarousel(stage, api) {
 
 function makeBlades(stage, api) {
   stage.classList.add("ch-soul");
-  const soul = createSoulBox(stage, api);
+  const soul = jevilSoul(stage, api);
+  const boxEl = soul.box;
+
+  // the blades orbit the box, but they are drawn over the whole arena so they
+  // can swing right out past its walls, like the real ring does
+  function area() {
+    const rect = boxEl.getBoundingClientRect();
+    const outer = stage.getBoundingClientRect();
+    return { x: rect.left - outer.left, y: rect.top - outer.top };
+  }
 
   const DAMAGE = 2;
   const blades = [];
@@ -2455,7 +2499,7 @@ function makeBlades(stage, api) {
     el.src = "assets/jevil-knife.png";
     el.alt = "";
     el.draggable = false;
-    soul.box.appendChild(el);
+    stage.appendChild(el);
     blades.push({ el: el, phase: (Math.PI * 2 * i) / 4, x: 0, y: 0, size: 0 });
   }
 
@@ -2467,9 +2511,12 @@ function makeBlades(stage, api) {
     const cx = soul.w / 2;
     const cy = soul.h / 2;
     const span = Math.min(soul.w, soul.h);
-    // the ring squeezes towards the middle, then pulls back apart
-    const radius = span * (0.38 + Math.sin(t * 1.6) * 0.24);
-    const size = clamp(span * 0.24, 34, 116);
+    const at = area();
+    const size = clamp(span * 0.36, 42, 150);
+    // the ring squeezes onto the soul, then swings out past the walls of the
+    // box, stopping at the edge of the screen so a blade is never off it
+    const maxR = Math.min(stage.clientWidth, stage.clientHeight) / 2 - size * 0.35;
+    const radius = Math.min(span * (0.55 + Math.sin(t * 1.6) * 0.45), maxR);
 
     let near = false;
 
@@ -2481,9 +2528,9 @@ function makeBlades(stage, api) {
       blade.el.style.width = size + "px";
       blade.el.style.transform =
         "translate(" +
-        (blade.x - size / 2) +
+        (blade.x + at.x - size / 2) +
         "px," +
-        (blade.y - size / 2) +
+        (blade.y + at.y - size / 2) +
         "px) rotate(" +
         ((a * 180) / Math.PI + 90 + t * 260) +
         "deg)";
@@ -2520,16 +2567,16 @@ function makeBlades(stage, api) {
 
 function makeDelusion(stage, api) {
   stage.classList.add("ch-soul", "ch-delusion");
-  const soul = createSoulBox(stage, api);
+  // no box at all: the last dodge is played on the whole screen
+  const soul = createSoulBox(stage, api, { rect: { x: 0, y: 0, w: 1, h: 1 } });
   const screen = document.getElementById("screen-challenge");
   // no hud, no timer, no words: the soul and the battle screen only
   if (screen) screen.classList.add("ch-naked");
 
   const DAMAGE = 2;
-  // the arena swells to the whole screen while every thing this fight has
-  // ever thrown at you is dragged in from its walls
-  const GATHER = 1.7;
-  const INTRO = 3.7;
+  // no gathering, no swelling arena: one long fade to black, and then the
+  // knives are already falling while the screen is still coming back
+  const FADE = 0.6;
   const RANDOM_END = 11;
   const GIANT_AT = 14.8;
   const TIRED_AT = 16.8;
@@ -2549,7 +2596,6 @@ function makeDelusion(stage, api) {
     [3.15, 0.5],
   ];
 
-  const cards = [];
   const knives = [];
   const pillars = [];
   let t = 0;
@@ -2563,53 +2609,17 @@ function makeDelusion(stage, api) {
   let giantT = 0;
   let giantDone = false;
   let tired = false;
-  let spin = 0;
-  let coreLife = 0;
-  let coreShown = false;
   let flashLife = 0;
   let shakeLife = 0;
-  const pad = parseFloat(soul.box.style.inset) || 6;
 
-  // only real cut-outs: everything here already has its background knocked
-  // out, so the whirl is nine shapes, never nine little rectangle photos
-  const sources = [
-    "assets/jevil-left.png",
-    "assets/duck-cut.png",
-    "assets/jevil-duck.png",
-    "assets/jevil-horse2.png",
-    "assets/spade.png",
-    "assets/chain-king.png",
-    "assets/lancer-bike.png",
-    "assets/wire-bullet.png",
-    "assets/jevil-bullet.png",
-  ];
-
-  for (let i = 0; i < 9; i += 1) {
-    const el = document.createElement("img");
-    el.className = "dk-card";
-    el.src = sources[i % sources.length];
-    el.alt = "";
-    el.draggable = false;
-    el.style.opacity = "0";
-    soul.box.appendChild(el);
-    cards.push({ el: el, a0: (Math.PI * 2 * i) / 9, turned: false });
-  }
-
-  // the line the real attack is announced with, before a single knife falls
-  const flavor = document.createElement("p");
-  flavor.className = "dk-word";
-  flavor.textContent = "Something terrible is coming...!";
-  flavor.style.opacity = "0";
-  stage.appendChild(flavor);
-
-  // where all nine of them meet: one white burst, then the whirl opens
-  const core = document.createElement("div");
-  core.className = "dk-core";
-  soul.box.appendChild(core);
+  // the whole screen falls away before anything happens
+  const fade = document.createElement("div");
+  fade.className = "dk-fade";
+  stage.appendChild(fade);
 
   const flash = document.createElement("div");
   flash.className = "dk-flash";
-  soul.box.appendChild(flash);
+  stage.appendChild(flash);
 
   function takeDamage() {
     invuln = 0.6;
@@ -2669,120 +2679,27 @@ function makeDelusion(stage, api) {
     return knife;
   }
 
-  // how far out the wall of the arena is along one angle: every card starts
-  // sitting on it, so the gather is the whole screen folding inwards
-  function wallReach(a, size) {
-    const dx = Math.cos(a);
-    const dy = Math.sin(a);
-    const hw = Math.max(1, soul.w / 2 - size * 0.5);
-    const hh = Math.max(1, soul.h / 2 - size * 0.5);
-    const kx = Math.abs(dx) < 0.0001 ? Infinity : hw / Math.abs(dx);
-    const ky = Math.abs(dy) < 0.0001 ? Infinity : hh / Math.abs(dy);
-    return Math.min(kx, ky);
-  }
-
   function tick(delta) {
     soul.tick(delta);
     t += delta;
     invuln = Math.max(0, invuln - delta);
 
-    // everything is pulled in from the walls of the arena, meets in the very
-    // middle, and only then bursts out into the whirl: nothing starts in place
-    if (t < INTRO) {
-      const grow = 1 - Math.pow(1 - Math.min(1, t / GATHER), 3);
-      soul.box.style.inset = (pad * (1 - grow)).toFixed(2) + "%";
-      soul.measure();
-
-      const span = Math.min(soul.w, soul.h);
-      const gatherP = Math.min(1, t / GATHER);
-      // they hang near the walls and are then snapped in, rather than drifting
-      const gatherE = gatherP * gatherP;
-      const burstP = Math.max(0, (t - GATHER) / Math.max(0.01, INTRO - GATHER));
-      const burst = 1 - Math.pow(1 - Math.min(1, burstP * 3.2), 2);
-      // the whirl only spins up as they close on the middle, and it spins
-      // harder than the eye can follow once they are all inside it
-      spin += delta * (2.4 + 15 * Math.pow(gatherP, 2.2)) * (t < GATHER ? 1 : 1.9);
-
-      cards.forEach(function (card, i) {
-        const wall = wallReach(card.a0, span * 0.15);
-        // they stop just short of the exact centre, so the last frame of the
-        // gather is nine shapes knotted together and not one shape on top of
-        // eight invisible ones
-        const r =
-          t < GATHER
-            ? wall * (1 - gatherE) + span * 0.05 * gatherE
-            : span * (0.36 * burst);
-        const size =
-          t < GATHER
-            ? span * (0.15 - 0.05 * gatherE)
-            : span * (0.1 + 0.16 * burst);
-        const a = card.a0 + spin;
-        const x = soul.w / 2 + Math.cos(a) * r;
-        const y = soul.h / 2 + Math.sin(a) * r;
-        card.el.style.width = size + "px";
-        // in from nothing, and at full strength long before they touch
-        card.el.style.opacity =
-          t < GATHER ? String(Math.min(1, gatherP * 3.2)) : "1";
-        // a clean spin: no squashing, so nothing ever reads as a sliver
-        card.el.style.transform =
-          "translate(" +
-          (x - size / 2) +
-          "px," +
-          (y - size / 2) +
-          "px) rotate(" +
-          (spin * 54 + i * 40) +
-          "deg)";
-        if (!card.turned && t > INTRO - 1.1) {
-          card.turned = true;
-          card.el.src = i % 2 ? "assets/jevil-duck.png" : "assets/jevil-horse.png";
-        }
-        if (t > INTRO - 0.3) {
-          card.el.style.opacity = String(Math.max(0, (INTRO - t) / 0.3));
-        }
-      });
-
-      // the burst is a circle, whatever shape the arena is
-      const coreSize = Math.round(span * 0.7);
-      core.style.width = coreSize + "px";
-      core.style.height = coreSize + "px";
-
-      if (t >= GATHER && !coreShown) {
-        coreShown = true;
-        coreLife = 0.55;
-      }
-      if (coreLife > 0) {
-        coreLife = Math.max(0, coreLife - delta);
-        const k = coreLife / 0.55;
-        core.style.opacity = String(Math.min(0.9, k * 2.6));
-        core.style.transform =
-          "translate(-50%,-50%) scale(" + (0.2 + (1 - k) * 0.95) + ")";
-        if (coreLife <= 0) core.remove();
-      }
-
-      flavor.style.opacity = String(
-        Math.min(1, t / 0.3) *
-          (t < 2.7 ? 1 : Math.max(0, 1 - (t - 2.7) / 0.4))
-      );
-      return;
+    // the intro is one long fade out: nothing is dragged in, nothing announces
+    // itself, the screen simply goes and the knives are already on the way down
+    if (t < FADE) {
+      fade.style.opacity = String(Math.pow(Math.min(1, t / (FADE * 0.8)), 1.25));
+    } else if (fade.style.opacity !== "1") {
+      fade.style.opacity = "1";
     }
-
-    if (cards.length) {
-      cards.forEach(function (card) {
-        card.el.remove();
-      });
-      cards.length = 0;
-    }
-    core.remove();
-    flavor.remove();
 
     // 3.7-11s: the barrage, faster and faster, and more than one at a time
-    if (t < RANDOM_END) {
+    if (t >= FADE && t < RANDOM_END) {
       spawnCd -= delta;
       if (spawnCd <= 0) {
-        const p = (t - INTRO) / (RANDOM_END - INTRO);
-        spawnKnife(0.04 + Math.random() * 0.92, soul.h * (1.05 + p * 2.2), false);
-        spawnCd = 0.62 - p * 0.34;
-        if (p > 0.7 && Math.random() < 0.25) {
+        const p = (t - FADE) / (RANDOM_END - FADE);
+        spawnKnife(0.04 + Math.random() * 0.92, soul.h * (0.9 + p * 1.9), false);
+        spawnCd = 0.46 - p * 0.26;
+        if (p > 0.45 && Math.random() < 0.45) {
           spawnKnife(0.1 + Math.random() * 0.8, soul.h * (1.2 + p * 2.4), false);
         }
       }
@@ -2890,8 +2807,8 @@ function makeDelusion(stage, api) {
       fight.pacifyFor = otherOf(api.attacker);
 
       const line = document.createElement("p");
-      line.className = "tired-line";
-      line.innerHTML = "Jevil is <b>TIRED</b>!";
+      line.className = "dk-tired";
+      line.textContent = "jevil is tired";
       stage.appendChild(line);
     }
 
@@ -2906,18 +2823,14 @@ function makeDelusion(stage, api) {
     },
     destroy: function () {
       if (screen) screen.classList.remove("ch-naked");
-      cards.forEach(function (card) {
-        card.el.remove();
-      });
       knives.forEach(function (knife) {
         knife.el.remove();
       });
       pillars.forEach(function (light) {
         light.el.remove();
       });
-      core.remove();
+      fade.remove();
       flash.remove();
-      flavor.remove();
       soul.box.style.transform = "";
     },
   };
