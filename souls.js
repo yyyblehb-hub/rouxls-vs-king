@@ -67,19 +67,10 @@ const audio = (function () {
     }
   }
 
-  let warmedUp = false;
-
-  // only the stall's own track comes down up front. every theme and every sound
-  // used to be fetched at once on the first tap, which is seven megabytes of
-  // music nobody had asked to hear, on a phone, before the menu had drawn
-  function warm() {
-    if (warmedUp) return;
-    warmedUp = true;
-    prefetch(THEMES.menu);
-  }
-
-  // a theme is fetched the moment its character is picked, so the fight's music
-  // is already waiting by the time the first turn starts
+  // nothing is fetched before the first tap: the stall's own track used to start
+  // down the wire on load, and its 800k was the biggest thing standing between a
+  // phone and the menu. a theme is fetched the moment its character is picked,
+  // so the fight's music is waiting by the time the first turn starts
   function warmTheme(id) {
     const path = THEMES[id];
     if (path) prefetch(path);
@@ -92,21 +83,18 @@ const audio = (function () {
   }
 
   // nothing can make a sound before the first tap, so the tap itself is the
-  // starting gun: unlock, warm the pocket dimension and start the music that
-  // screen already asked for — no second press, no wait
+  // starting gun: unlock and start the music that screen already asked for
   function firstTap() {
     document.removeEventListener("pointerdown", firstTap, true);
     document.removeEventListener("touchstart", firstTap, true);
     document.removeEventListener("keydown", firstTap, true);
     startNow();
-    warm();
   }
 
   if (typeof document !== "undefined") {
     document.addEventListener("pointerdown", firstTap, true);
     document.addEventListener("touchstart", firstTap, true);
     document.addEventListener("keydown", firstTap, true);
-    window.setTimeout(warm, 400);
   }
 
   let ctx = null;
@@ -561,7 +549,6 @@ const audio = (function () {
 
   return {
     ensure: ensure,
-    warm: warm,
     warmTheme: warmTheme,
     startNow: startNow,
     menu: menu,

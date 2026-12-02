@@ -23,7 +23,7 @@
     </div>
     <div class="stage">
       <video id="shop-video" class="shop-video" src="assets/shop.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" aria-hidden="true" tabindex="-1"></video>
-      <img id="shop-image" class="shop-art is-hidden" src="assets/shop2.webp" alt="" aria-hidden="true" draggable="false">
+      <img id="shop-image" class="shop-art is-hidden" data-src="assets/shop2.webp" alt="" aria-hidden="true" draggable="false">
     </div>
     <div class="boxes menu-boxes menu-bottom">
       <div class="menu-choices">
@@ -76,14 +76,14 @@
   <section id="screen-gacha" class="screen gacha" aria-label="gacha room">
     <div class="gacha-room" id="gacha-room">
       <div class="gacha-art">
-        <img class="gacha-bg" src="assets/gacha-bg.jpg" alt="" draggable="false">
+        <img class="gacha-bg" data-src="assets/gacha-bg.jpg" alt="" draggable="false">
         <button class="guy-pair big" type="button" data-pair="1" aria-label="the two in the middle">
-          <img class="guy" src="assets/gacha-guy-1.png" alt="" draggable="false">
-          <img class="guy flip" src="assets/gacha-guy-1.png" alt="" draggable="false">
+          <img class="guy" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
+          <img class="guy flip" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
         </button>
         <button class="guy-pair small" type="button" data-pair="2" aria-label="the two by the counter">
-          <img class="guy" src="assets/gacha-guy-1.png" alt="" draggable="false">
-          <img class="guy flip" src="assets/gacha-guy-1.png" alt="" draggable="false">
+          <img class="guy" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
+          <img class="guy flip" data-src="assets/gacha-guy-1.png" alt="" draggable="false">
         </button>
       </div>
     </div>
@@ -163,20 +163,20 @@
       <p class="caption">theme &middot; both vote</p>
       <div class="vote-row" data-player="p1">
         <span class="vtag">p1</span>
-        <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img src="assets/rouxls.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img src="assets/king.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img src="assets/lancer.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="queen" aria-label="queen theme"><img src="assets/queen.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="jevil" aria-label="jevil theme"><img src="assets/jevil.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img data-src="assets/rouxls.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img data-src="assets/king.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img data-src="assets/lancer.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="queen" aria-label="queen theme"><img data-src="assets/queen.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="jevil" aria-label="jevil theme"><img data-src="assets/jevil.jpg" alt=""></button>
         <button class="vopt both" type="button" data-theme="both">both</button>
       </div>
       <div class="vote-row" data-player="p2">
         <span class="vtag">p2</span>
-        <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img src="assets/rouxls.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img src="assets/king.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img src="assets/lancer.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="queen" aria-label="queen theme"><img src="assets/queen.jpg" alt=""></button>
-        <button class="vopt" type="button" data-theme="jevil" aria-label="jevil theme"><img src="assets/jevil.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="rouxls" aria-label="rouxls kaard theme"><img data-src="assets/rouxls.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="king" aria-label="king theme"><img data-src="assets/king.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img data-src="assets/lancer.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="queen" aria-label="queen theme"><img data-src="assets/queen.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="jevil" aria-label="jevil theme"><img data-src="assets/jevil.jpg" alt=""></button>
         <button class="vopt both" type="button" data-theme="both">both</button>
       </div>
       <p class="vote-now" id="vote-now">theme: no votes — both themes</p>

@@ -289,12 +289,6 @@ guyPairs.forEach(function (pair) {
   });
 });
 
-// both frames sit ready in memory, so the first tap is not waiting on a download
-["assets/gacha-guy-1.png", "assets/gacha-guy-2.png"].forEach(function (src) {
-  const warm = new Image();
-  warm.src = src;
-});
-
 let gachaFade = 0;
 
 // stepping into the room drops the stall's music at once: it stays quiet in
@@ -484,7 +478,19 @@ function showShop(which) {
   }
 }
 
+// every screen is stacked at full size whether it is showing or not, so the
+// browser used to fetch the gacha room's art and the theme vote's portraits
+// before the menu had even drawn. art waits in data-src until its screen opens
+function loadArt(screen) {
+  if (!screen) return;
+  screen.querySelectorAll("img[data-src]").forEach(function (img) {
+    if (!img.getAttribute("src")) img.src = img.dataset.src;
+    img.removeAttribute("data-src");
+  });
+}
+
 function enter(name) {
+  loadArt(screens[name]);
   if (name === "menu") {
     paintWinCount();
     selectOption("menu", 0);
