@@ -2526,38 +2526,63 @@ function makeDelusion(stage, api) {
   if (screen) screen.classList.add("ch-naked");
 
   const DAMAGE = 2;
-  const INTRO = 3.4;
+  // the arena swells to the whole screen while every thing this fight has
+  // ever thrown at you is dragged in from its walls
+  const GATHER = 1.7;
+  const INTRO = 3.7;
   const RANDOM_END = 11;
-  const FIXED_END = 15;
+  const GIANT_AT = 14.8;
   const TIRED_AT = 16.8;
-  const FIXED = [0.05, 0.95, 0.22, 0.78, 0.5, 0.12, 0.88, 0.34, 0.66];
+  // the set pattern after the rain: the walls in first, then the middle, then
+  // the walls again, then one knife dead centre — the same order as the real
+  // thing, so the safe column moves the way it does there
+  const WAVES = [
+    [0, 0.04],
+    [0, 0.96],
+    [0.55, 0.18],
+    [0.55, 0.82],
+    [1.1, 0.5],
+    [1.8, 0.3],
+    [1.8, 0.7],
+    [2.5, 0.12],
+    [2.5, 0.88],
+    [3.15, 0.5],
+  ];
 
   const cards = [];
   const knives = [];
-  const beams = [];
+  const pillars = [];
   let t = 0;
   let hits = 0;
   let damage = 0;
   let invuln = 0;
   let spawnCd = 0;
-  let fixedAt = -1;
+  let waveAt = 0;
   let giant = null;
+  let giantDown = false;
+  let giantT = 0;
+  let giantDone = false;
   let tired = false;
+  let spin = 0;
+  let coreLife = 0;
+  let coreShown = false;
+  let flashLife = 0;
+  let shakeLife = 0;
+  const pad = parseFloat(soul.box.style.inset) || 6;
 
-  const sources = [];
-  if (typeof state !== "undefined" && state.picks) {
-    [state.picks.p1, state.picks.p2].forEach(function (id) {
-      const who = CHARACTERS.filter(function (c) {
-        return c.id === id;
-      })[0];
-      if (who) sources.push(who.src);
-    });
-  }
-  ["assets/duck.png", "assets/jevil-duck.png", "assets/jevil-horse.png"].forEach(
-    function (src) {
-      sources.push(src);
-    }
-  );
+  // only real cut-outs: everything here already has its background knocked
+  // out, so the whirl is nine shapes, never nine little rectangle photos
+  const sources = [
+    "assets/jevil-left.png",
+    "assets/duck-cut.png",
+    "assets/jevil-duck.png",
+    "assets/jevil-horse2.png",
+    "assets/spade.png",
+    "assets/chain-king.png",
+    "assets/lancer-bike.png",
+    "assets/wire-bullet.png",
+    "assets/jevil-bullet.png",
+  ];
 
   for (let i = 0; i < 9; i += 1) {
     const el = document.createElement("img");
@@ -2565,9 +2590,26 @@ function makeDelusion(stage, api) {
     el.src = sources[i % sources.length];
     el.alt = "";
     el.draggable = false;
+    el.style.opacity = "0";
     soul.box.appendChild(el);
     cards.push({ el: el, a0: (Math.PI * 2 * i) / 9, turned: false });
   }
+
+  // the line the real attack is announced with, before a single knife falls
+  const flavor = document.createElement("p");
+  flavor.className = "dk-word";
+  flavor.textContent = "Something terrible is coming...!";
+  flavor.style.opacity = "0";
+  stage.appendChild(flavor);
+
+  // where all nine of them meet: one white burst, then the whirl opens
+  const core = document.createElement("div");
+  core.className = "dk-core";
+  soul.box.appendChild(core);
+
+  const flash = document.createElement("div");
+  flash.className = "dk-flash";
+  soul.box.appendChild(flash);
 
   function takeDamage() {
     invuln = 0.6;
@@ -2580,22 +2622,26 @@ function makeDelusion(stage, api) {
     }
   }
 
-  function beam(x) {
-    const w = clamp(soul.w * 0.26, 26, 150);
+  // a knife that hits the floor keeps going: the impact throws a column of
+  // white light straight up, and that column is still standing when you come
+  // back for the next safe spot
+  function pillar(x, width) {
+    // the rain gets heavy: never let so many columns stand that the floor has
+    // nowhere left to be
+    if (pillars.length >= 4) return;
+    const w = width || clamp(soul.w * 0.13, 16, 92);
     const el = document.createElement("div");
-    el.className = "dk-beam";
+    el.className = "dk-pillar";
     el.style.width = w + "px";
     el.style.left = x - w / 2 + "px";
     soul.box.appendChild(el);
-    beams.push({ el: el, life: 0.5 });
-
-    if (Math.abs(soul.x - x) < w / 2 + soul.R && invuln <= 0) takeDamage();
+    pillars.push({ el: el, x: x, w: w, life: 0.55, max: 0.55 });
   }
 
   function spawnKnife(cx, speed, big) {
-    // the last one is drawn twice the width of the box, so the blade fills
-    // the whole screen instead of just being stretched across it
-    const w = big ? soul.w * 2.2 : clamp(soul.w * 0.24, 40, 175);
+    // the last one is drawn wider than the box itself, so the blade fills the
+    // whole screen instead of just being stretched across it
+    const w = big ? soul.w * 1.55 : clamp(soul.w * 0.24, 40, 175);
     const h = w * 1.3;
     const el = document.createElement("img");
     el.className = "dk-knife" + (big ? " giant" : "");
@@ -2623,37 +2669,100 @@ function makeDelusion(stage, api) {
     return knife;
   }
 
+  // how far out the wall of the arena is along one angle: every card starts
+  // sitting on it, so the gather is the whole screen folding inwards
+  function wallReach(a, size) {
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    const hw = Math.max(1, soul.w / 2 - size * 0.5);
+    const hh = Math.max(1, soul.h / 2 - size * 0.5);
+    const kx = Math.abs(dx) < 0.0001 ? Infinity : hw / Math.abs(dx);
+    const ky = Math.abs(dy) < 0.0001 ? Infinity : hh / Math.abs(dy);
+    return Math.min(kx, ky);
+  }
+
   function tick(delta) {
     soul.tick(delta);
     t += delta;
     invuln = Math.max(0, invuln - delta);
 
-    // the cards whirl, flip, and turn into the things that came before
+    // everything is pulled in from the walls of the arena, meets in the very
+    // middle, and only then bursts out into the whirl: nothing starts in place
     if (t < INTRO) {
+      const grow = 1 - Math.pow(1 - Math.min(1, t / GATHER), 3);
+      soul.box.style.inset = (pad * (1 - grow)).toFixed(2) + "%";
+      soul.measure();
+
       const span = Math.min(soul.w, soul.h);
+      const gatherP = Math.min(1, t / GATHER);
+      // they hang near the walls and are then snapped in, rather than drifting
+      const gatherE = gatherP * gatherP;
+      const burstP = Math.max(0, (t - GATHER) / Math.max(0.01, INTRO - GATHER));
+      const burst = 1 - Math.pow(1 - Math.min(1, burstP * 3.2), 2);
+      // the whirl only spins up as they close on the middle, and it spins
+      // harder than the eye can follow once they are all inside it
+      spin += delta * (2.4 + 15 * Math.pow(gatherP, 2.2)) * (t < GATHER ? 1 : 1.9);
+
       cards.forEach(function (card, i) {
-        const a = card.a0 + t * (2.6 + (t / INTRO) * 5);
-        const r = span * (0.44 - (t / INTRO) * 0.12);
-        const size = clamp(span * 0.26, 24, 96);
+        const wall = wallReach(card.a0, span * 0.15);
+        // they stop just short of the exact centre, so the last frame of the
+        // gather is nine shapes knotted together and not one shape on top of
+        // eight invisible ones
+        const r =
+          t < GATHER
+            ? wall * (1 - gatherE) + span * 0.05 * gatherE
+            : span * (0.36 * burst);
+        const size =
+          t < GATHER
+            ? span * (0.15 - 0.05 * gatherE)
+            : span * (0.1 + 0.16 * burst);
+        const a = card.a0 + spin;
         const x = soul.w / 2 + Math.cos(a) * r;
         const y = soul.h / 2 + Math.sin(a) * r;
         card.el.style.width = size + "px";
+        // in from nothing, and at full strength long before they touch
+        card.el.style.opacity =
+          t < GATHER ? String(Math.min(1, gatherP * 3.2)) : "1";
+        // a clean spin: no squashing, so nothing ever reads as a sliver
         card.el.style.transform =
           "translate(" +
           (x - size / 2) +
           "px," +
           (y - size / 2) +
           "px) rotate(" +
-          (t * 280 + i * 30) +
-          "deg) scaleX(" +
-          Math.cos(t * 9 + i) +
-          ")";
-        if (!card.turned && t > INTRO - 0.8) {
+          (spin * 54 + i * 40) +
+          "deg)";
+        if (!card.turned && t > INTRO - 1.1) {
           card.turned = true;
           card.el.src = i % 2 ? "assets/jevil-duck.png" : "assets/jevil-horse.png";
         }
-        if (t > INTRO - 0.35) card.el.style.opacity = "0";
+        if (t > INTRO - 0.3) {
+          card.el.style.opacity = String(Math.max(0, (INTRO - t) / 0.3));
+        }
       });
+
+      // the burst is a circle, whatever shape the arena is
+      const coreSize = Math.round(span * 0.7);
+      core.style.width = coreSize + "px";
+      core.style.height = coreSize + "px";
+
+      if (t >= GATHER && !coreShown) {
+        coreShown = true;
+        coreLife = 0.55;
+      }
+      if (coreLife > 0) {
+        coreLife = Math.max(0, coreLife - delta);
+        const k = coreLife / 0.55;
+        core.style.opacity = String(Math.min(0.9, k * 2.6));
+        core.style.transform =
+          "translate(-50%,-50%) scale(" + (0.2 + (1 - k) * 0.95) + ")";
+        if (coreLife <= 0) core.remove();
+      }
+
+      flavor.style.opacity = String(
+        Math.min(1, t / 0.3) *
+          (t < 2.7 ? 1 : Math.max(0, 1 - (t - 2.7) / 0.4))
+      );
       return;
     }
 
@@ -2663,25 +2772,30 @@ function makeDelusion(stage, api) {
       });
       cards.length = 0;
     }
+    core.remove();
+    flavor.remove();
 
-    // 0-11s: the barrage, faster and faster, nowhere in particular
+    // 3.7-11s: the barrage, faster and faster, and more than one at a time
     if (t < RANDOM_END) {
       spawnCd -= delta;
       if (spawnCd <= 0) {
         const p = (t - INTRO) / (RANDOM_END - INTRO);
-        spawnKnife(0.04 + Math.random() * 0.92, soul.h * (0.95 + p * 2.1), false);
-        spawnCd = 0.46 - p * 0.28;
+        spawnKnife(0.04 + Math.random() * 0.92, soul.h * (1.05 + p * 2.2), false);
+        spawnCd = 0.62 - p * 0.34;
+        if (p > 0.7 && Math.random() < 0.25) {
+          spawnKnife(0.1 + Math.random() * 0.8, soul.h * (1.2 + p * 2.4), false);
+        }
       }
-    } else if (t < FIXED_END) {
-      // 11-15s: edges inwards, dead centre, then pairs near the sides
-      const step = Math.floor((t - RANDOM_END) / 0.42);
-      if (step >= 0 && step < FIXED.length && step !== fixedAt) {
-        fixedAt = step;
-        spawnKnife(FIXED[step], soul.h * 2.7, false);
+    } else if (t < GIANT_AT) {
+      // 11-14.8s: the walls, inwards, dead centre, the walls, dead centre
+      while (waveAt < WAVES.length && t - RANDOM_END >= WAVES[waveAt][0]) {
+        spawnKnife(WAVES[waveAt][1], soul.h * 2.9, false);
+        waveAt += 1;
       }
-    } else if (!giant) {
-      // 15-18s: one colossal devilsknife, and room at the floor to breathe
-      giant = spawnKnife(0.5, soul.h * 0.8, true);
+    } else if (!giant && !giantDone) {
+      // 14.8s: one colossal devilsknife. it fills the screen side to side but
+      // never reaches the floor, so the last lesson is to stay at the bottom
+      giant = spawnKnife(0.5, soul.h * 0.62, true);
     }
 
     let near = false;
@@ -2701,20 +2815,72 @@ function makeDelusion(stage, api) {
       if (gap < soul.R + 14) near = true;
       if (gap < soul.R && invuln <= 0) takeDamage();
 
-      if (!knife.big && knife.y >= knife.stop - 0.6) {
-        beam(knife.x + knife.w / 2);
+      if (knife.big) {
+        if (!giantDown && knife.y >= knife.stop - 1) {
+          giantDown = true;
+          flashLife = 0.45;
+          shakeLife = 0.6;
+        }
+        if (giantDown) {
+          giantT += delta;
+          // then the blade is drawn back up and out, and the screen is his
+          if (giantT > 0.3) {
+            knife.y -= soul.h * 1.35 * delta;
+            knife.el.style.opacity = String(
+              clamp(1 - (giantT - 0.3) / 0.8, 0, 1)
+            );
+          }
+          if (giantT > 1.25) {
+            knife.el.remove();
+            knives.splice(i, 1);
+            giant = null;
+            giantDone = true;
+            continue;
+          }
+        }
+      } else if (knife.y >= knife.stop - 0.6) {
+        pillar(knife.x + knife.w / 2);
         knife.el.remove();
         knives.splice(i, 1);
       }
     }
 
-    for (let i = beams.length - 1; i >= 0; i -= 1) {
-      const pillar = beams[i];
-      pillar.life -= delta;
-      if (pillar.life <= 0) {
-        pillar.el.remove();
-        beams.splice(i, 1);
+    for (let i = pillars.length - 1; i >= 0; i -= 1) {
+      const light = pillars[i];
+      light.life -= delta;
+      const k = Math.max(0, light.life / light.max);
+      // it flares white where it lands, then the column fades out standing up
+      light.el.style.opacity = String(k > 0.4 ? 0.95 : (k / 0.4) * 0.95);
+      light.el.style.transform = "scaleX(" + (0.6 + (1 - k) * 0.7) + ")";
+      // the column is a bullet of its own: walk into it and it still bites
+      if (
+        k > 0.28 &&
+        invuln <= 0 &&
+        Math.abs(soul.x - light.x) < light.w * 0.38 + soul.R * 0.85
+      ) {
+        takeDamage();
       }
+      if (light.life <= 0) {
+        light.el.remove();
+        pillars.splice(i, 1);
+      }
+    }
+
+    if (flashLife > 0) {
+      flashLife = Math.max(0, flashLife - delta);
+      flash.style.opacity = String((flashLife / 0.45) * 0.6);
+    }
+    if (shakeLife > 0) {
+      shakeLife = Math.max(0, shakeLife - delta);
+      const k = shakeLife / 0.6;
+      soul.box.style.transform =
+        "translate(" +
+        ((Math.random() - 0.5) * 16 * k).toFixed(1) +
+        "px," +
+        ((Math.random() - 0.5) * 16 * k).toFixed(1) +
+        "px)";
+    } else if (soul.box.style.transform) {
+      soul.box.style.transform = "";
     }
 
     if (!tired && t >= TIRED_AT) {
@@ -2746,9 +2912,13 @@ function makeDelusion(stage, api) {
       knives.forEach(function (knife) {
         knife.el.remove();
       });
-      beams.forEach(function (pillar) {
-        pillar.el.remove();
+      pillars.forEach(function (light) {
+        light.el.remove();
       });
+      core.remove();
+      flash.remove();
+      flavor.remove();
+      soul.box.style.transform = "";
     },
   };
 }

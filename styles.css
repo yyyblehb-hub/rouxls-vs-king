@@ -1760,7 +1760,43 @@ body {
   top: 0;
   image-rendering: pixelated;
   pointer-events: none;
-  transition: opacity 0.3s linear;
+}
+
+/* where all nine of them meet, before the whirl opens out again */
+.dk-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40%;
+  height: 40%;
+  transform: translate(-50%, -50%) scale(0.25);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.9) 26%,
+    rgba(170, 140, 255, 0.5) 52%,
+    rgba(120, 90, 255, 0) 74%
+  );
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* "something terrible is coming...!" */
+.dk-word {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4%;
+  margin: 0;
+  text-align: center;
+  color: #ffffff;
+  font-size: clamp(13px, 2.6vmin, 30px);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 10px #000, 0 0 22px rgba(150, 120, 255, 0.8);
+  pointer-events: none;
+  z-index: 8;
 }
 
 .dk-knife {
@@ -1779,31 +1815,49 @@ body {
   filter: drop-shadow(0 0 22px rgba(150, 120, 255, 0.95));
 }
 
-.dk-beam {
+/* a landing knife throws a column of white light up off the floor, and the
+   column stands there for a moment after the blade is gone */
+.dk-pillar {
   position: absolute;
   top: 0;
   bottom: 0;
+  transform-origin: 50% 100%;
+  /* light thrown up off the floor: bright at the bottom, gone by the ceiling */
   background: linear-gradient(
     to right,
-    rgba(255, 255, 255, 0),
-    #ffffff 45%,
-    #ffffff 55%,
-    rgba(255, 255, 255, 0)
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.85) 34%,
+    #ffffff 50%,
+    rgba(255, 255, 255, 0.85) 66%,
+    rgba(255, 255, 255, 0) 100%
   );
-  animation: dk-beam 0.5s ease-out forwards;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    #000000 0%,
+    #000000 58%,
+    rgba(0, 0, 0, 0.45) 84%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to top,
+    #000000 0%,
+    #000000 58%,
+    rgba(0, 0, 0, 0.45) 84%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  box-shadow: 0 0 18px rgba(190, 170, 255, 0.5);
   pointer-events: none;
   z-index: 3;
 }
 
-@keyframes dk-beam {
-  from {
-    opacity: 1;
-    transform: scaleX(0.35);
-  }
-  to {
-    opacity: 0;
-    transform: scaleX(1);
-  }
+/* the last knife's impact: the screen goes white for a blink */
+.dk-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 7;
 }
 
 .tired-line {
@@ -1826,7 +1880,8 @@ body {
 
 /* pirouette: the marked side's next dodge whirls, very hard */
 .ch-stage.ch-whirl {
-  animation: ch-whirl 0.9s linear infinite;
+  animation: ch-whirl 0.6s linear infinite,
+    ch-whirl-lurch 1.15s ease-in-out infinite;
 }
 
 @keyframes ch-whirl {
@@ -1835,6 +1890,24 @@ body {
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* and the whole box heaves in and out while it turns, so the eye never once
+   gets a still frame to aim with */
+@keyframes ch-whirl-lurch {
+  0%,
+  100% {
+    scale: 1;
+  }
+  28% {
+    scale: 1.17;
+  }
+  58% {
+    scale: 0.86;
+  }
+  80% {
+    scale: 1.06;
   }
 }
 
@@ -2804,7 +2877,8 @@ textarea {
   color: var(--ink);
   background: #000000;
   border: 3px solid var(--edge);
-  padding: 8px clamp(8px, 1.6vmin, 14px);
+  border-radius: 999px;
+  padding: clamp(8px, 1.4vmin, 12px) clamp(16px, 3vmin, 26px);
   text-align: left;
   cursor: pointer;
 }
@@ -2821,7 +2895,7 @@ textarea {
   height: clamp(46px, 9vmin, 64px);
   border-radius: 50%;
   overflow: hidden;
-  border: 2px solid var(--ink);
+  border: 3px solid var(--ink);
   background: #000000;
 }
 
@@ -2840,52 +2914,56 @@ textarea {
   word-break: break-word;
 }
 
-/* the side tab swipes in from the right edge */
+/* a floating side panel, not a whole screen: sits off the edge, rounded */
 .ach-panel {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: 50%;
+  right: max(10px, env(safe-area-inset-right));
   z-index: 6;
-  width: min(86vw, 340px);
+  width: min(82vw, 330px);
+  max-height: min(76vh, 520px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(10px, 2vmin, 20px);
-  padding: clamp(20px, 4vmin, 34px) clamp(14px, 3vmin, 24px);
+  gap: clamp(8px, 1.8vmin, 16px);
+  padding: clamp(26px, 4vmin, 34px) clamp(14px, 3vmin, 22px) clamp(16px, 3vmin, 24px);
   background: #000000;
-  border-left: 3px solid var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: clamp(18px, 4vmin, 28px);
+  box-shadow: 0 0 0 3px #000, 0 10px 30px rgba(0, 0, 0, 0.85);
   text-align: center;
-  transform: translateX(102%);
+  overflow: hidden;
+  transform: translate(calc(100% + 26px), -50%);
   transition: transform 0.42s cubic-bezier(0.22, 0.9, 0.3, 1);
   pointer-events: none;
 }
 
 .ach-panel.is-on {
-  transform: translateX(0);
+  transform: translate(0, -50%);
   pointer-events: auto;
 }
 
 .ach-panel-close {
   position: absolute;
-  top: max(8px, env(safe-area-inset-top));
+  top: 8px;
   right: 8px;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 2px solid var(--edge);
+  border-radius: 50%;
   background: #000000;
   color: var(--ink);
   font: inherit;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
   cursor: pointer;
 }
 
 .ach-panel-icon {
-  width: clamp(96px, 26vmin, 150px);
-  height: clamp(96px, 26vmin, 150px);
+  width: clamp(84px, 22vmin, 120px);
+  height: clamp(84px, 22vmin, 120px);
   border-radius: 50%;
   overflow: hidden;
   border: 3px solid var(--ink);
@@ -2910,6 +2988,31 @@ textarea {
   color: var(--dim);
   font-size: clamp(15px, 2.2vmin, 20px);
   line-height: 1.6;
+}
+
+/* a small round way out, not a whole box */
+.ach-back {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 0;
+  padding: 5px 14px;
+  font-size: clamp(11px, 1.7vmin, 14px);
+  line-height: 1.2;
+  color: var(--dim);
+  background: #000000;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+}
+
+.ach-back:hover,
+.ach-back:focus-visible {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.ach-back.sel {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 /* the stripe that swipes up when one is earned */
