@@ -23,6 +23,7 @@ const screens = {
   grooms: document.getElementById("screen-grooms"),
   sound: document.getElementById("screen-sound"),
   ach: document.getElementById("screen-ach"),
+  room: document.getElementById("screen-room"),
   select: document.getElementById("screen-select"),
   ready: document.getElementById("screen-ready"),
   fight: document.getElementById("screen-fight"),
@@ -43,6 +44,7 @@ const state = {
   room: null,
   spectate: null,
   advancing: false,
+  roomTrip: false,
 };
 
 /* ---------- screens ---------- */
@@ -56,7 +58,10 @@ function go(name) {
   state.screen = name;
   next.classList.add("is-on");
   enter(name);
-  if (name === "menu") requestAnimationFrame(paintMenuMore);
+  if (name === "menu") {
+    paintAnnBadge();
+    requestAnimationFrame(paintMenuMore);
+  }
 }
 
 /* ---------- win tally ---------- */
@@ -123,6 +128,12 @@ const ACHIEVEMENTS = [
     name: "The world revolving",
     icon: "assets/jevil.jpg",
     bio: "survive jevil's 25 tp attack",
+  },
+  {
+    id: "man",
+    name: "Well, There Is a Man Here.",
+    icon: "assets/room-tree.png",
+    bio: "find the room inbetween",
   },
 ];
 
@@ -480,15 +491,22 @@ function enter(name) {
 
 /* ---------- typewriter ---------- */
 
-function typeLine(element, text) {
+// types a line out one character at a time; the optional done call runs when
+// the last character lands (or when a tap on the box hurries it along)
+function typeLine(element, text, done) {
   clearInterval(state.typing);
   element.dataset.full = text;
   element.textContent = "";
+  element.typedAfter = typeof done === "function" ? done : null;
   let index = 0;
   state.typing = setInterval(function () {
     index += 1;
     element.textContent = text.slice(0, index);
-    if (index >= text.length) clearInterval(state.typing);
+    if (index < text.length) return;
+    clearInterval(state.typing);
+    const after = element.typedAfter;
+    element.typedAfter = null;
+    if (after) after();
   }, 45);
 }
 
@@ -496,6 +514,9 @@ function finishTyping(element) {
   if (!element || !element.dataset.full) return;
   clearInterval(state.typing);
   element.textContent = element.dataset.full;
+  const after = element.typedAfter;
+  element.typedAfter = null;
+  if (after) after();
 }
 
 /* ---------- option selection ---------- */
@@ -685,6 +706,26 @@ function renderChars() {
   if (!roster) return;
   roster.innerHTML = "";
 
+  // the request tab always sits at the top of the character list: a big plus
+  // with its name beside it, no frame around either
+  const ask = document.createElement("button");
+  ask.type = "button";
+  ask.className = "rchar req-tab";
+  ask.setAttribute("aria-label", "request a character");
+  const plus = document.createElement("span");
+  plus.className = "req-plus";
+  plus.textContent = "+";
+  const askLabel = document.createElement("span");
+  askLabel.className = "cname";
+  askLabel.textContent = "Request a character";
+  ask.appendChild(plus);
+  ask.appendChild(askLabel);
+  ask.addEventListener("click", function () {
+    resetRequest();
+    go("request");
+  });
+  roster.appendChild(ask);
+
   CHARACTERS.forEach(function (character) {
     const unlocked = !character.locked;
     const card = document.createElement("div");
@@ -715,12 +756,6 @@ function renderChars() {
 // a request is yours alone: it never leaves the phone, it is written down in
 // this browser so the shopkeeper can read it back later
 const REQUEST_KEY = "uwu-requests";
-const REQUEST_STEPS = {
-  1: "1 · pick a category",
-  2: "2 · how much detail?",
-  3: "3 · tell the shopkeeper",
-};
-const request = { category: null, type: null, step: 1 };
 
 function readRequests() {
   try {
@@ -744,116 +779,48 @@ function saveRequest(entry) {
 }
 
 function resetRequest() {
-  request.category = null;
-  request.type = null;
-  request.step = 1;
-  ["req-name", "req-about", "req-attack-1", "req-attack-2"].forEach(function (id) {
-    const field = document.getElementById(id);
-    if (field) field.value = "";
-  });
+  const field = document.getElementById("req-text");
+  if (field) field.value = "";
   const said = document.getElementById("req-said");
   if (said) said.textContent = "";
-  paintRequest();
 }
 
-// one screen, three steps: the list that is showing is the step you are on
-function paintRequest() {
-  const step = request.step;
-  const detailed = request.type === "detailed";
-
-  const line = document.getElementById("req-step");
-  if (line) line.textContent = REQUEST_STEPS[step] || REQUEST_STEPS[1];
-
-  const cats = document.getElementById("req-cats");
-  const types = document.getElementById("req-types");
-  const form = document.getElementById("req-form");
-  const attacks = document.getElementById("req-attack-fields");
-  if (cats) cats.hidden = step !== 1;
-  if (types) types.hidden = step !== 2;
-  if (form) form.hidden = step !== 3;
-  if (attacks) attacks.hidden = !detailed;
-
-  const about = document.getElementById("req-about");
-  if (about) about.placeholder = detailed ? "description" : "basic info";
-
-  document.querySelectorAll("#req-cats .req-card").forEach(function (card) {
-    card.classList.toggle("is-picked", card.dataset.cat === request.category);
-  });
-  document.querySelectorAll("#req-types .req-card").forEach(function (card) {
-    card.classList.toggle("is-picked", card.dataset.type === request.type);
-  });
-}
-
-function stepBack() {
-  if (request.step > 1) {
-    request.step -= 1;
-    paintRequest();
-    return;
-  }
-  go("chars");
-}
-
+// one box, one thought: the whole request is whatever is written in it
 function sendRequest(event) {
   event.preventDefault();
-  const name = document.getElementById("req-name").value.trim();
-  const about = document.getElementById("req-about").value.trim();
-  const first = document.getElementById("req-attack-1").value.trim();
-  const second = document.getElementById("req-attack-2").value.trim();
+  const field = document.getElementById("req-text");
   const said = document.getElementById("req-said");
-  const detailed = request.type === "detailed";
+  if (!field || !said) return;
 
-  if (!name) {
-    said.textContent = "* a request needs a name.";
-    return;
-  }
-  if (!about) {
-    said.textContent = detailed
-      ? "* what are they like? give them a description."
-      : "* tell the shopkeeper who they are first.";
-    return;
-  }
-  if (detailed && (!first || !second)) {
-    said.textContent = "* detailed needs two attacks, not one.";
+  const text = field.value.trim();
+  if (!text) {
+    said.textContent = "* write down who you want to see.";
     return;
   }
 
   saveRequest({
     id: newId("r"),
-    category: request.category,
-    type: request.type,
-    name: name,
-    about: about,
-    attacks: detailed ? [first, second] : [],
+    name: "",
+    about: text,
+    category: null,
+    type: "simple",
+    attacks: [],
     at: Date.now(),
   });
 
-  said.textContent = "* " + name + " is written down. the shopkeeper will read it.";
-  ["req-name", "req-about", "req-attack-1", "req-attack-2"].forEach(function (id) {
-    document.getElementById(id).value = "";
-  });
+  field.value = "";
+  said.textContent = "* written down. the shopkeeper will read it.";
 }
-
-document.querySelectorAll("#req-cats .req-card").forEach(function (card) {
-  card.addEventListener("click", function () {
-    request.category = card.dataset.cat;
-    request.step = 2;
-    paintRequest();
-  });
-});
-
-document.querySelectorAll("#req-types .req-card").forEach(function (card) {
-  card.addEventListener("click", function () {
-    request.type = card.dataset.type;
-    request.step = 3;
-    paintRequest();
-  });
-});
 
 (function wireRequest() {
   const form = document.getElementById("req-form");
   if (form) form.addEventListener("submit", sendRequest);
   const back = document.getElementById("req-back");
-  if (back) back.addEventListener("click", stepBack);
+  if (back) {
+    back.addEventListener("click", function () {
+      go("chars");
+    });
+  }
 })();
 
 /* ---------- admin mode ---------- */
@@ -970,8 +937,109 @@ function mailRecipients() {
   return list;
 }
 
+/* ---------- announcements ---------- */
+// the board is the shopkeeper's; a small ! on the menu button waits until the
+// board has actually been opened, and the phone can ask for a real notification
+const ANN_SEEN_KEY = "uwu-ann-seen";
+const ANN_NOTIFY_KEY = "uwu-ann-notify";
+
+function latestPost() {
+  const list = readMail();
+  return list.length ? list[list.length - 1] : null;
+}
+
+function postKey(post) {
+  if (!post) return "";
+  return post.id || String(post.at || "");
+}
+
+function seenPost() {
+  try {
+    return window.localStorage.getItem(ANN_SEEN_KEY) || "";
+  } catch (error) {
+    return "";
+  }
+}
+
+function paintAnnBadge() {
+  const badge = document.getElementById("ann-badge");
+  if (!badge) return;
+  const latest = latestPost();
+  badge.hidden = !latest || postKey(latest) === seenPost();
+}
+
+function markAnnSeen() {
+  const latest = latestPost();
+  if (!latest) return;
+  try {
+    window.localStorage.setItem(ANN_SEEN_KEY, postKey(latest));
+  } catch (error) {
+    /* the badge will just come back */
+  }
+  paintAnnBadge();
+}
+
+function annNotifyOn() {
+  try {
+    return window.localStorage.getItem(ANN_NOTIFY_KEY) === "on";
+  } catch (error) {
+    return false;
+  }
+}
+
+function paintAnnNotify() {
+  const button = document.getElementById("ann-notify");
+  if (!button) return;
+  if (!("Notification" in window)) {
+    button.hidden = true;
+    return;
+  }
+  const on = annNotifyOn() && Notification.permission === "granted";
+  button.textContent = on ? "notifications on" : "receive notifications for updates";
+  button.classList.toggle("is-on", on);
+}
+
+function askAnnNotify() {
+  if (!("Notification" in window)) return;
+  if (annNotifyOn() && Notification.permission === "granted") {
+    try {
+      window.localStorage.removeItem(ANN_NOTIFY_KEY);
+    } catch (error) {
+      /* nothing to remember it with */
+    }
+    paintAnnNotify();
+    return;
+  }
+  const asked = Notification.requestPermission();
+  if (asked && asked.then) {
+    asked.then(function (result) {
+      try {
+        if (result === "granted") window.localStorage.setItem(ANN_NOTIFY_KEY, "on");
+      } catch (error) {
+        /* the phone will ask again next time */
+      }
+      paintAnnNotify();
+    });
+  }
+}
+
+function notifyAnnouncement(text) {
+  if (!annNotifyOn()) return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    new Notification("new announcement", {
+      body: (text || "").slice(0, 120),
+      icon: "assets/room-tree.png",
+    });
+  } catch (error) {
+    /* phones that only allow notifications from a service worker */
+  }
+}
+
 function renderMail() {
   paintAdmin();
+  paintAnnNotify();
+  markAnnSeen();
   const list = document.getElementById("mail-list");
   const empty = document.getElementById("mail-empty");
   if (!list) return;
@@ -1085,6 +1153,20 @@ function openLetter(options) {
   if (said) said.textContent = "";
   const input = document.getElementById("letter-input");
   if (input) input.value = "";
+
+  // an announcement goes to everyone, so it has no send-to step; a reply keeps
+  // the one name it is answering and says whose it is
+  const head = document.querySelector("#screen-letter .title");
+  if (head) {
+    head.textContent = opts.requestName
+      ? "reply to " + opts.requestName
+      : "write an announcement";
+  }
+  const toLabel = document.querySelector("#screen-letter .req-step");
+  if (toLabel) toLabel.hidden = !opts.requestId;
+  const toList = document.getElementById("mail-to");
+  if (toList) toList.hidden = !opts.requestId;
+
   paintLetter();
   go("letter");
 }
@@ -1118,6 +1200,7 @@ async function sendLetter(event) {
     return;
   }
 
+  const replyTo = letter.requestId;
   const body = document.getElementById("letter-body").value.trim();
   if (!body && !letter.file) {
     said.textContent = "* write something, or attach a picture.";
@@ -1145,6 +1228,8 @@ async function sendLetter(event) {
     at: Date.now(),
   });
   saveMail(mail);
+  notifyAnnouncement(body);
+  paintAnnBadge();
   if (letter.requestId) markAnswered(letter.requestId);
 
   letter.file = null;
@@ -1157,11 +1242,17 @@ async function sendLetter(event) {
   document.getElementById("letter-body").value = "";
   said.textContent = "* sent.";
   paintLetter();
+  // a reply goes back to the board; a fresh announcement goes back to the menu
+  // with its ! still waiting, because the board has not been opened yet
   window.setTimeout(function () {
-    if (state.screen === "letter") {
+    if (state.screen !== "letter") return;
+    if (replyTo) {
       renderMail();
       go("mail");
+      return;
     }
+    paintAnnBadge();
+    go("menu");
   }, 700);
 }
 
@@ -1195,10 +1286,14 @@ function renderFan() {
     head.className = "fan-head";
     const name = document.createElement("span");
     name.className = "fan-name";
-    name.textContent = req.name || "unnamed";
+    name.textContent = req.name || "a character request";
     const meta = document.createElement("span");
     meta.className = "fan-meta";
-    meta.textContent = [req.category, req.type, req.answered ? "answered" : "new"]
+    meta.textContent = [
+      req.category,
+      req.type === "detailed" ? "detailed" : null,
+      req.answered ? "answered" : "new",
+    ]
       .filter(Boolean)
       .join(" · ");
     head.appendChild(name);
@@ -1250,10 +1345,14 @@ function renderFan() {
 }
 
 paintAdmin();
+paintAnnBadge();
+paintAnnNotify();
 
 (function wireMail() {
   const form = document.getElementById("letter-form");
   if (form) form.addEventListener("submit", sendLetter);
+  const notify = document.getElementById("ann-notify");
+  if (notify) notify.addEventListener("click", askAnnNotify);
   const back = document.getElementById("letter-back");
   if (back) back.addEventListener("click", function () {
     renderMail();
@@ -1559,6 +1658,8 @@ function nextShopkeeper() {
   fade.classList.add("is-on");
 
   setTimeout(function () {
+    // the room took over the fade while this was waiting: leave it alone
+    if (state.roomTrip) return;
     const second = !temShop();
     showShop(second ? "tem" : "sunset");
 
@@ -1576,6 +1677,248 @@ function nextShopkeeper() {
     }, 1900);
   }, 1500);
 }
+
+/* ---------- the room inbetween ---------- */
+// ten taps on leave, faster than the stall can turn over, and the room blinks:
+// the screen goes black and something else is behind it. The room is a pocket
+// dimension and holds five tracks; when one is full the next track opens the
+// next dimension, so every track always lives in one. Each phone walks into
+// each dimension once (admin mode walks back in whenever it likes)
+const ROOM_KEY = "uwu-room";
+// a pocket dimension holds at most five tracks; the sixth opens the next one,
+// so every track in the game sits in a dimension. The room's own music is the
+// room's, whichever pocket is being visited
+const POCKET_SIZE = 5;
+// every track, in the order the dimensions fill up: five, then a new dimension
+const POCKET_TRACKS = [
+  "room", "king", "queen", "jevil", "menu",
+  "ult", "rouxls", "tem", "lancer", "dig",
+  "gacha", "win", "spit",
+];
+// one line of dialogue per dimension (the first dimension keeps its own pair)
+const POCKET_TEXT = [
+  {
+    name: "the room inbetween",
+    lines: ["* (Well, there is a man here.)", "* (He offered you something.)"],
+    last: "* (Then he needn't be here.)",
+  },
+  {
+    name: "the second pocket",
+    lines: ["* (The tree is still here. It has been listening.)"],
+    last: "* (Then it needn't be here.)",
+  },
+  {
+    name: "the last pocket",
+    lines: ["* (The music runs out here.)"],
+    last: "* (Then it needn't be here.)",
+  },
+];
+
+const POCKETS = (function () {
+  const out = [];
+  for (let i = 0; i < POCKET_TRACKS.length; i += POCKET_SIZE) {
+    const at = out.length;
+    const text = POCKET_TEXT[at] || {
+      name: "pocket " + (at + 1),
+      lines: ["* (Another room.)"],
+      last: "* (Then it needn't be here.)",
+    };
+    out.push({
+      id: "p" + (at + 1),
+      name: text.name,
+      lines: text.lines,
+      last: text.last,
+      tracks: POCKET_TRACKS.slice(i, i + POCKET_SIZE),
+    });
+  }
+  return out;
+})();
+
+// the room holds still for five seconds once the black lifts, so nothing can
+// be mashed, and then takes one tap at a time
+const ROOM_LOCK_MS = 5000;
+const ROOM_TAP_GAP = 260;
+
+let leaveTaps = [];
+let roomStep = 0;
+let roomLineAt = 0;
+let roomBusy = false;
+let roomPocket = null;
+let roomLockedUntil = 0;
+let roomLastTap = 0;
+
+// the dimensions this phone has already walked into, by id
+function roomsDone() {
+  try {
+    const raw = window.localStorage.getItem(ROOM_KEY);
+    if (!raw) return [];
+    // "on" is what the first room saved before there were more than one
+    if (raw === "on") return ["p1"];
+    return raw.split(",").filter(Boolean);
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveRoomVisit(id) {
+  try {
+    const done = roomsDone();
+    if (done.indexOf(id) === -1) done.push(id);
+    window.localStorage.setItem(ROOM_KEY, done.join(","));
+  } catch (error) {
+    /* this phone will not remember the room */
+  }
+}
+
+// the next dimension nobody has walked into yet, or null when all are done
+function nextPocket() {
+  const done = roomsDone();
+  for (let i = 0; i < POCKETS.length; i += 1) {
+    if (done.indexOf(POCKETS[i].id) === -1) return POCKETS[i];
+  }
+  return null;
+}
+
+
+function noteLeaveTap() {
+  const now = Date.now();
+  leaveTaps = leaveTaps.filter(function (stamp) {
+    return now - stamp < 2600;
+  });
+  leaveTaps.push(now);
+  if (leaveTaps.length < 10) return false;
+  leaveTaps = [];
+  return true;
+}
+
+function enterRoom(where) {
+  const fade = document.getElementById("screen-fade");
+  if (!fade || roomBusy) return;
+  roomPocket = where || nextPocket() || POCKETS[0];
+  roomBusy = true;
+  roomStep = 0;
+  roomLineAt = 0;
+  // the shop fade that was already running must not lift the black early
+  state.roomTrip = true;
+  shopFading = false;
+
+  const box = document.getElementById("room-dialogue");
+  const line = document.getElementById("room-line");
+  if (box) box.hidden = true;
+  if (line) {
+    clearInterval(state.typing);
+    line.textContent = "";
+    line.dataset.full = "";
+  }
+
+  fade.classList.add("is-on");
+  // the stall's track walks out under the black instead of being cut mid-note,
+  // and the room's own track is warmed while the black is still up
+  audio.fadeOutMusic(1400);
+  // the room's track is warmed while the black is still up
+  if (audio.warmTheme) audio.warmTheme("room");
+
+  setTimeout(function () {
+    go("room");
+    saveRoomVisit(roomPocket.id);
+    audio.roomMusic();
+    roomLockedUntil = Date.now() + ROOM_LOCK_MS;
+    roomLastTap = 0;
+    setTimeout(function () {
+      fade.classList.remove("is-on");
+    }, 300);
+  }, 1500);
+}
+
+// the tree opens the room and closes it; the box is what walks the dialogue
+// forward. Nothing advances on its own and nothing advances on a stray tap.
+function roomTap(from) {
+  if (state.screen !== "room" || !roomPocket) return;
+  const box = document.getElementById("room-dialogue");
+  const line = document.getElementById("room-line");
+  if (!box || !line) return;
+
+  const now = Date.now();
+  // five seconds of nothing after the room appears, then one tap per press
+  if (now < roomLockedUntil) return;
+  if (now - roomLastTap < ROOM_TAP_GAP) return;
+  roomLastTap = now;
+
+  // a line still typing is never skipped or hurried: the tap is simply eaten
+  if (!box.hidden && line.dataset.full && line.textContent !== line.dataset.full) return;
+
+  const lines = roomPocket.lines;
+
+  // step 1: the tree shows the first line
+  if (from === "tree" && roomStep === 0) {
+    roomStep = 1;
+    roomLineAt = 1;
+    box.hidden = false;
+    typeLine(line, lines[0]);
+    return;
+  }
+
+  // every later line, and the achievement, is the box's job
+  if (from === "box" && roomStep === 1) {
+    if (roomLineAt < lines.length) {
+      typeLine(line, lines[roomLineAt]);
+      roomLineAt += 1;
+      return;
+    }
+    roomStep = 2;
+    box.hidden = true;
+    clearInterval(state.typing);
+    line.textContent = "";
+    line.dataset.full = "";
+    unlockAch("man");
+    return;
+  }
+
+  // the tree again: one last line, and the black comes down as it lands
+  if (from === "tree" && roomStep === 2) {
+    roomStep = 3;
+    box.hidden = false;
+    typeLine(line, roomPocket.last, leaveRoom);
+  }
+}
+
+function leaveRoom() {
+  const fade = document.getElementById("screen-fade");
+  if (!fade) return;
+  clearInterval(state.typing);
+  fade.classList.add("is-on");
+  audio.roomStop(1400);
+
+  setTimeout(function () {
+    go("menu");
+    setTimeout(function () {
+      fade.classList.remove("is-on");
+      roomStep = 0;
+      roomLineAt = 0;
+      roomPocket = null;
+      roomBusy = false;
+      roomLockedUntil = 0;
+      roomLastTap = 0;
+      state.roomTrip = false;
+    }, 400);
+  }, 1500);
+}
+
+(function wireRoom() {
+  const tree = document.getElementById("room-tree");
+  const box = document.getElementById("room-dialogue");
+  if (tree) {
+    tree.addEventListener("click", function () {
+      roomTap("tree");
+    });
+  }
+  if (box) {
+    box.addEventListener("click", function (event) {
+      event.stopPropagation();
+      roomTap("box");
+    });
+  }
+})();
 
 // a rematch keeps the room: one tap on either phone and both players are back
 // in character select, no code to make or type again
@@ -1595,6 +1938,15 @@ function act(action) {
     return;
   }
   if (action === "leave") {
+    // ten taps in a row and the stall is left standing: each dimension is a
+    // one-time thing, unless admin mode is on and knows better
+    if (!roomBusy && noteLeaveTap()) {
+      const next = nextPocket();
+      if (next || isAdmin()) {
+        enterRoom(next);
+        return;
+      }
+    }
     nextShopkeeper();
     return;
   }

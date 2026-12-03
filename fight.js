@@ -972,6 +972,8 @@ function openChallenge(def, attacker, target, maker, mirror) {
   const stage = document.getElementById("ch-stage");
   stage.className = "ch-stage";
   stage.innerHTML = "";
+  // a swirl promised for this dodge starts and ends with it
+  screens.challenge.classList.remove("ch-whirl");
 
   const challenge = {
     def: def,
@@ -990,11 +992,14 @@ function openChallenge(def, attacker, target, maker, mirror) {
 
   state.mini = challenge;
 
-  // pirouette: the marked side's next dodge whirls the whole screen around
+  // pirouette: the marked side's next dodge is spent inside a screen that will
+  // not hold still — the whole battle screen is bent by a live swirl
   if (!def.act && fight.whirl && fight.whirl === target) {
-    stage.classList.add("ch-whirl");
+    screens.challenge.classList.add("ch-whirl");
     fight.whirl = null;
   }
+
+  battleNote(attacker, def.act ? "act" : "fight");
 
   document.getElementById("ch-who").textContent =
     def.who ||
@@ -1043,6 +1048,27 @@ function openChallenge(def, attacker, target, maker, mirror) {
       tickChallenge(stamp, challenge);
     });
   });
+}
+
+// a line, not a dialogue box: "rouxls kaard used ACT!" in yellow, or
+// "... used FIGHT!" in red, over the battle for a moment and gone
+function battleNote(side, kind) {
+  const el = document.getElementById("battle-note");
+  if (!el) return;
+
+  el.textContent =
+    characterOf(side).name + " used " + (kind === "act" ? "ACT" : "FIGHT") + "!";
+  el.classList.toggle("is-act", kind === "act");
+  el.classList.toggle("is-fight", kind !== "act");
+  el.hidden = false;
+  el.classList.remove("on");
+  void el.offsetWidth;
+  el.classList.add("on");
+  clearTimeout(el.hideTimer);
+  el.hideTimer = setTimeout(function () {
+    el.hidden = true;
+    el.classList.remove("on");
+  }, 1800);
 }
 
 function paintChallengeHud() {
@@ -1315,6 +1341,7 @@ function applyNet(message) {
 function closeChallenge(settleFor) {
   const challenge = state.mini;
   if (!challenge) return;
+  screens.challenge.classList.remove("ch-whirl");
   // a late settle never closes the challenge that replaced it
   if (settleFor && challenge !== settleFor) return;
   cancelAnimationFrame(challenge.raf);
@@ -1844,11 +1871,7 @@ function makePirouette(stage, api) {
   const line = document.createElement("div");
   line.className = "taunt-line";
   line.textContent = "pirouette.";
-  const tail = document.createElement("div");
-  tail.className = "taunt-tail";
-  tail.textContent = "their next dodge whirls and whirls";
   stage.appendChild(line);
-  stage.appendChild(tail);
 
   const noteEl = document.getElementById("ch-note");
   if (noteEl) noteEl.textContent = "";
@@ -1874,11 +1897,7 @@ function makeDeal(stage, api) {
   const line = document.createElement("div");
   line.className = "taunt-line";
   line.textContent = "the devil's deal.";
-  const tail = document.createElement("div");
-  tail.className = "taunt-tail";
-  tail.textContent = "two more tp for both of you, every time";
   stage.appendChild(line);
-  stage.appendChild(tail);
 
   const noteEl = document.getElementById("ch-note");
   if (noteEl) noteEl.textContent = "";
@@ -1920,11 +1939,7 @@ function makePacify(stage, api) {
   const line = document.createElement("div");
   line.className = "taunt-line";
   line.textContent = "pacify.";
-  const tail = document.createElement("div");
-  tail.className = "taunt-tail";
-  tail.textContent = "jevil is tired. it is over.";
   stage.appendChild(line);
-  stage.appendChild(tail);
 
   const stop = window.setTimeout(function () {
     const jevilSide =

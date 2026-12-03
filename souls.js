@@ -30,20 +30,42 @@ const audio = (function () {
     jevil: "assets/themes/jevil.mp3",
     spit: "assets/jevil-shot.mp3",
     gacha: "assets/gacha-click.m4a",
+    // the room inbetween's own track
+    room: "assets/room.mp3",
   };
 
   function playPath(el, path) {
+    // a full url is a track hosted off the repo (the room inbetween's); the
+    // mirror list only covers the paths that live in assets/
+    if (/^https?:\/\//.test(path)) {
+      el.src = path;
+      const direct = el.play();
+      if (direct && direct.catch) direct.catch(function () {});
+      return;
+    }
+    // the hosts in order, and the copy sitting next to the page as the last
+    // resort: that fallback is what lets the preview play a track that has not
+    // been published to the live host yet
     let host = 0;
-    el.src = AUDIO_HOSTS[host] + "/" + path;
+    let triedLocal = false;
+    function load() {
+      const base = host >= 0 && host < AUDIO_HOSTS.length ? AUDIO_HOSTS[host] + "/" : "";
+      el.src = base + path;
+      const played = el.play();
+      if (played && played.catch) played.catch(function () {});
+    }
     el.onerror = function () {
-      if (host >= AUDIO_HOSTS.length - 1) return;
-      host += 1;
-      el.src = AUDIO_HOSTS[host] + "/" + path;
-      const again = el.play();
-      if (again && again.catch) again.catch(function () {});
+      if (host < AUDIO_HOSTS.length - 1) {
+        host += 1;
+        load();
+        return;
+      }
+      if (triedLocal) return;
+      triedLocal = true;
+      host = -1;
+      load();
     };
-    const played = el.play();
-    if (played && played.catch) played.catch(function () {});
+    load();
   }
 
   // every track is a network hop away, so a src swap used to wait for the file
@@ -59,7 +81,7 @@ const audio = (function () {
       el.preload = "auto";
       el.muted = true;
       el.volume = 0;
-      el.src = AUDIO_HOSTS[0] + "/" + path;
+      el.src = /^https?:\/\//.test(path) ? path : AUDIO_HOSTS[0] + "/" + path;
       el.load();
     } catch (error) {
       /* nothing to warm, the real play will try again */
@@ -527,6 +549,89 @@ const audio = (function () {
     previewKey = null;
   }
 
+  // walking into the room: the stall's track fades down on its own clock, then
+  // the room's track comes up from silence, so neither one is cut mid-note
+  function fadeOutMusic(ms) {
+    try {
+      const el = element();
+      const from = el.volume;
+      const took = ms || 900;
+      const started = Date.now();
+      const timer = setInterval(function () {
+        const k = Math.min(1, (Date.now() - started) / took);
+        el.volume = from * (1 - k);
+        if (k >= 1) {
+          clearInterval(timer);
+          el.pause();
+          el.volume = 0.45;
+        }
+      }, 40);
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  let roomEl = null;
+  let roomRun = 0;
+
+  // the room inbetween has one track and it loops: whatever pocket the player
+  // is standing in, the man's song is what plays
+  function roomMusic() {
+    try {
+      roomRun += 1;
+      const run = roomRun;
+      if (roomEl) {
+        try {
+          roomEl.pause();
+        } catch (error) {
+          /* already gone */
+        }
+      }
+
+      const el = new Audio();
+      el.loop = true;
+      el.volume = 0;
+      el.preload = "auto";
+      roomEl = el;
+      playPath(el, THEMES.room);
+
+      const started = Date.now();
+      const timer = setInterval(function () {
+        if (run !== roomRun || roomEl !== el) {
+          clearInterval(timer);
+          return;
+        }
+        const k = Math.min(1, (Date.now() - started) / 2400);
+        el.volume = 0.45 * k;
+        if (k >= 1) clearInterval(timer);
+      }, 60);
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
+  function roomStop(ms) {
+    try {
+      roomRun += 1;
+      if (!roomEl) return;
+      const el = roomEl;
+      const from = el.volume;
+      const took = ms || 1200;
+      const started = Date.now();
+      const timer = setInterval(function () {
+        const k = Math.min(1, (Date.now() - started) / took);
+        el.volume = from * (1 - k);
+        if (k >= 1) {
+          clearInterval(timer);
+          el.pause();
+          if (roomEl === el) roomEl = null;
+        }
+      }, 40);
+    } catch (error) {
+      /* no sound, carry on */
+    }
+  }
+
   return {
     ensure: ensure,
     warmTheme: warmTheme,
@@ -550,6 +655,9 @@ const audio = (function () {
     stopGacha: stopGacha,
     preview: preview,
     stopPreview: stopPreview,
+    fadeOutMusic: fadeOutMusic,
+    roomMusic: roomMusic,
+    roomStop: roomStop,
     fadeMusic: fadeMusic,
     flash: flash,
     stopFlash: stopFlash,
@@ -2203,12 +2311,17 @@ function makeSpit(stage, api) {
   const boxEl = soul.box;
 
   const DAMAGE = 2;
+  // he barely shows himself before the volley, and he is gone again the moment
+  // it is out: the whole attack is a fast snap, not a wind-up
+  const WINDUP = 0.34;
+  const LEAVE = 0.16;
+  const VOLLEY_CD = 0.85;
   const shots = [];
   let sprite = null;
   let invuln = 0;
   let hits = 0;
   let damage = 0;
-  let cd = 1;
+  let cd = 0.3;
 
   // the box, measured inside the stage, so shots can start outside a wall
   const area = arenaMeter(stage, boxEl, function (rect, outer) {
@@ -2222,65 +2335,88 @@ function makeSpit(stage, api) {
 
   function spawn() {
     const box = area();
-    const size = clamp(box.h * 0.52, 92, 320);
+    const size = clamp(box.h * 0.5, 96, 250);
     const left = Math.random() < 0.5;
+    // the sprites are trimmed to their own art, so each pose has its own shape
+    const ratio = left ? 0.93 : 0.903;
+    const h = size * ratio;
 
     const el = document.createElement("img");
     el.className = "jv-spit";
     // his art is named for the way he is turned, not the wall he stands at: a
     // jevil facing right is the one that belongs against the box's left wall.
-    el.src = left ? "assets/jevil-right.png" : "assets/jevil-left.png";
+    el.src = left ? "assets/jevil-spit-right.png" : "assets/jevil-spit-left.png";
     el.alt = "";
     el.draggable = false;
     el.style.width = size + "px";
+    el.style.height = h + "px";
 
-    // all the way outside the wall, any height the box allows, but his sprite
-    // never gets cut off by the edge of the screen
-    const want = left ? box.left - size * 0.66 : box.left + box.w - size * 0.34;
-    const x = clamp(want, 2, Math.max(2, stage.clientWidth - size - 2));
-    const y = box.top + Math.random() * Math.max(1, box.h - size * 0.7);
+    // the whole sprite stays on the stage and leans in over the wall: nothing
+    // is sheared off by the edge of the screen any more
+    const want = left ? box.left - size * 0.42 : box.left + box.w - size * 0.58;
+    const x = clamp(want, 0, Math.max(0, stage.clientWidth - size));
+    const y = clamp(
+      box.top + Math.random() * Math.max(1, box.h - h * 0.8),
+      0,
+      Math.max(0, stage.clientHeight - h)
+    );
 
     el.style.transform = "translate(" + x + "px," + y + "px)";
     stage.appendChild(el);
 
-    sprite = { el: el, x: x, y: y, size: size, left: left, t: 0, fired: false, life: 0 };
+    sprite = {
+      el: el,
+      x: x,
+      y: y,
+      w: size,
+      h: h,
+      left: left,
+      t: 0,
+      fired: false,
+      life: 0,
+    };
   }
 
   function fire() {
     const s = sprite;
     if (!s) return;
 
-    // both of his poses are drawn front on, so the shots leave from the middle
-    // of him instead of from the box-side edge of his block
-    const mouthX = s.x + s.size * 0.5;
-    const mouthY = s.y + s.size * 0.42;
+    // the mouth sits toward the arena side of the trimmed sprite
+    const mouthX = s.x + s.w * (s.left ? 0.66 : 0.34);
+    const mouthY = s.y + s.h * 0.44;
 
     const box = area();
     const heartX = box.left + soul.x;
     const heartY = box.top + soul.y;
     const base = Math.atan2(heartY - mouthY, heartX - mouthX);
-    // half his old pace: the heart has plenty of time to walk out of the way
-    const speed = Math.max(150, soul.w * 0.85);
-    const wide = clamp(box.w * 0.1, 16, 48);
+    // fast enough that stepping out of the way is the only answer left
+    const speed = Math.max(620, soul.w * 2.6);
+    const wide = clamp(box.w * 0.1, 18, 46);
 
-    [-0.3, 0, 0.3].forEach(function (spread) {
-      const angle = base + spread;
+    // three shots aimed at the heart: the middle one straight at it, one on a
+    // diagonal above and one on a diagonal below, so the gap to slip through
+    // sits on either side of the middle shot
+    const FAN = 0.34;
+
+    [-FAN, 0, FAN].forEach(function (offset) {
+      const angle = base + offset;
       const el = document.createElement("img");
       el.className = "jv-bullet";
-      el.src = "assets/jevil-bullet.png";
+      el.src = "assets/jevil-shot.png";
       el.alt = "";
       el.draggable = false;
       el.style.width = wide + "px";
+      el.style.height = wide * 1.046 + "px";
       stage.appendChild(el);
       shots.push({
         el: el,
         x: mouthX,
         y: mouthY,
         w: wide,
-        h: wide * 1.15,
+        h: wide * 1.046,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        spin: (Math.random() - 0.5) * 420,
+        spin: (Math.random() < 0.5 ? -1 : 1) * 720,
         deg: 0,
       });
     });
@@ -2297,17 +2433,17 @@ function makeSpit(stage, api) {
       if (cd <= 0) spawn();
     } else {
       sprite.t += delta;
-      // he takes his time before the volley
-      if (!sprite.fired && sprite.t >= 0.9) {
+      // the volley is out almost the instant he appears
+      if (!sprite.fired && sprite.t >= WINDUP) {
         sprite.fired = true;
         fire();
       }
       if (sprite.fired) {
         sprite.life += delta;
-        if (sprite.life > 0.6) {
+        if (sprite.life > LEAVE) {
           sprite.el.remove();
           sprite = null;
-          cd = 2;
+          cd = VOLLEY_CD;
         }
       }
     }
@@ -2395,7 +2531,7 @@ function makeCarousel(stage, api) {
   let hits = 0;
   let damage = 0;
 
-  function add(ring, index, total, src, hidden) {
+  function add(ring, index, total, src, hidden, ratio) {
     const el = document.createElement("img");
     el.className = "car-item";
     el.src = src;
@@ -2408,6 +2544,7 @@ function makeCarousel(stage, api) {
       ring: ring,
       a0: (Math.PI * 2 * index) / total,
       hidden: !!hidden,
+      ratio: ratio,
       cd: 0,
       x: 0,
       y: 0,
@@ -2416,42 +2553,67 @@ function makeCarousel(stage, api) {
     });
   }
 
-  // the horses come first; the ducks join the ride halfway through
-  for (let i = 0; i < 8; i += 1) add(0, i, 8, HORSES[i % 2], false);
-  for (let i = 0; i < 6; i += 1) add(1, i, 6, "assets/jevil-duck.png", true);
+  // the horses come first; the ducks join the ride halfway through. the ratio
+  // is each picture's own height over its width, so nothing is squashed
+  for (let i = 0; i < 8; i += 1) {
+    add(0, i, 8, HORSES[i % 2], false, i % 2 ? 0.932 : 0.815);
+  }
+  for (let i = 0; i < 6; i += 1) {
+    add(1, i, 6, "assets/jevil-duck.png", true, 0.805);
+  }
 
-  // one ring, seen from the side: it swings across and bobs as it turns
+  // two rings, and every piece is actually turned in three dimensions: it is
+  // drawn with a real rotateY, so it goes edge-on round the sides and shows
+  // its back on the far half, growing and shrinking with the depth
+  const RINGS = [
+    { rx: 0.58, ry: 0.46, speed: 1.55, base: 0.26, min: 44, max: 150, from: 0 },
+    { rx: 0.7, ry: 0.56, speed: 1.95, base: 0.55, min: 110, max: 320, from: 6.5 },
+  ];
+
   function place(item) {
     const at = area();
+    const ring = RINGS[item.ring];
+
     if (item.hidden) {
-      if (t < 8) return;
+      if (t < ring.from) return;
       item.hidden = false;
       item.el.style.display = "block";
     }
 
-    const dir = item.ring === 0 ? 1 : -1;
-    const a = item.a0 + t * 1.05 * dir;
+    // the carousel turns about the box's middle; the far side is the top of
+    // the ring, the near side the bottom, and both rings run opposite ways
+    const a = item.a0 + t * ring.speed * (item.ring === 0 ? 1 : -1);
     const depth = Math.cos(a);
-    const scale = 0.55 + 0.45 * ((depth + 1) / 2);
+    const near = (depth + 1) / 2;
+    const scale = 0.72 + 0.5 * near;
     const span = Math.min(soul.w, soul.h);
-    const base = clamp(span * (item.ring === 0 ? 0.3 : 0.24), 30, 130);
-    const size = base * scale;
-    // a real ring around the box, not a band across it: they come round the top,
-    // down the sides and under it, and swing outside the walls on the way
-    const rx = soul.w * (item.ring === 0 ? 0.64 : 0.9);
-    const ry = soul.h * (item.ring === 0 ? 0.52 : 0.74);
-    const x = soul.w / 2 + Math.sin(a) * rx - size / 2;
-    const y = soul.h / 2 + depth * ry - size / 2;
+    const size = clamp(span * ring.base, ring.min, ring.max) * scale;
+    const h = size * item.ratio;
 
-    item.x = x;
-    item.y = y;
-    item.w = size;
-    item.h = size * 0.68;
+    const cx = soul.w / 2 + Math.sin(a) * soul.w * ring.rx;
+    const cy = soul.h / 2 + depth * soul.h * ring.ry;
+
+    // what the turning sprite actually covers from the front is its own width
+    // times the cosine: the hitbox is that same slice, never the full card
+    const slice = Math.max(0.3, Math.abs(Math.cos(a)));
+
+    item.x = cx - (size * slice) / 2;
+    item.y = cy - h / 2;
+    item.w = size * slice;
+    item.h = h;
+
     item.el.style.width = size + "px";
-    item.el.style.zIndex = String(Math.round(scale * 10));
-    item.el.style.opacity = String(0.5 + 0.5 * scale);
+    item.el.style.height = h + "px";
+    item.el.style.zIndex = String(Math.round(near * 100));
+    item.el.style.opacity = String(0.6 + 0.4 * near);
     item.el.style.transform =
-      "translate(" + (x + at.x) + "px," + (y + at.y) + "px)";
+      "translate(" +
+      (cx + at.x - size / 2) +
+      "px," +
+      (cy + at.y - h / 2) +
+      "px) perspective(620px) rotateY(" +
+      ((a * 180) / Math.PI) +
+      "deg)";
   }
 
   function tick(delta) {

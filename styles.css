@@ -321,6 +321,70 @@ body {
   opacity: 1;
 }
 
+/* ---------- the room inbetween ---------- */
+
+/* the room is black and the tree stands in the middle of it: the whole frame
+   stays the tap, but the art is kept well under the frame's height, so the tree
+   reads as a small thing standing in a big dark room instead of filling it */
+#screen-room {
+  background: #000000;
+  padding: 0;
+}
+
+#screen-room .room-tree {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: url("assets/room-tree.png") center / auto 55% no-repeat;
+}
+
+/* a phone held sideways has no height to spare */
+@media (max-height: 560px) {
+  #screen-room .room-tree {
+    background-size: auto 74%;
+  }
+}
+
+/* the room talks in the same box the shopkeeper talks in: the box.png frame,
+   black fill, thin inner padding, just floating in the dark instead of sitting
+   in a menu row */
+#screen-room .room-dialogue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(5vh + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(86%, 460px);
+  min-height: 17vh;
+  display: flex;
+  align-items: center;
+  border: 26px solid transparent;
+  border-image: url("assets/box.png") 30 fill stretch;
+  background: #000000;
+  padding: 0 clamp(4px, 1vmin, 10px) clamp(6px, 1.2vmin, 12px);
+  z-index: 2;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#screen-room .room-dialogue[hidden] {
+  display: none;
+}
+
+#screen-room .room-line {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(16px, 3.2vmin, 24px);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
 .menu-more {
   display: none;
   position: sticky;
@@ -416,6 +480,18 @@ body {
 .menu-choice:hover {
   color: var(--accent);
   filter: brightness(1.35);
+}
+
+/* the small ! that waits on the announcements button until the board is read */
+.ann-badge {
+  margin-left: 10px;
+  color: var(--accent);
+  font-size: 0.75em;
+  line-height: 1;
+}
+
+.ann-badge[hidden] {
+  display: none;
 }
 
 /* ---------- lobby ---------- */
@@ -588,29 +664,42 @@ body {
 
 /* ---------- request a character ---------- */
 
-.req-add {
-  position: absolute;
-  top: clamp(10px, 2vmin, 22px);
-  right: clamp(10px, 2vmin, 22px);
-  width: clamp(40px, 6vmin, 54px);
-  height: clamp(40px, 6vmin, 54px);
-  min-height: 0;
-  padding: 0;
+/* the request tab: first in the character list, a big plus with its name
+   beside it and no frame around either */
+.rchar.req-tab {
+  width: 100%;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: clamp(10px, 2vmin, 18px);
+  padding: clamp(6px, 1.2vmin, 12px);
+  border: 0;
+  background: #000000;
+}
+
+.req-tab .req-plus {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 3px solid var(--ink);
-  background: #000000;
-  font-size: clamp(24px, 4vmin, 34px);
+  width: clamp(76px, 19vw, 132px);
+  height: clamp(76px, 19vw, 132px);
+  font-size: clamp(64px, 17vw, 118px);
   line-height: 1;
   text-align: center;
 }
 
-.req-add.sel,
-.req-add:hover,
-.req-add:focus-visible {
+.req-tab .cname {
+  font-size: clamp(16px, 2.4vmin, 22px);
+}
+
+.req-tab:hover .req-plus,
+.req-tab:focus-visible .req-plus {
   color: var(--accent);
-  border-color: var(--accent);
+}
+
+.mail-notify.is-on {
+  color: var(--accent);
 }
 
 .request {
@@ -1247,6 +1336,57 @@ body {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+/* "rouxls kaard used ACT!" — one line over the battle, never a dialogue box */
+.battle-note {
+  position: absolute;
+  left: 50%;
+  top: max(10px, 3vh);
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: clamp(11px, 2.4vmin, 16px);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 40;
+  text-shadow: 0 0 8px #000, 0 2px 0 #000;
+  opacity: 0;
+}
+
+.battle-note.is-act {
+  color: #ffe14d;
+}
+
+.battle-note.is-fight {
+  color: #ff4a4a;
+}
+
+.battle-note[hidden] {
+  display: none;
+}
+
+.battle-note.on {
+  animation: battle-note-pop 1.8s ease-out both;
+}
+
+@keyframes battle-note-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
 }
 
 .ch-who {
@@ -2036,6 +2176,9 @@ body {
   position: absolute;
   left: 0;
   top: 0;
+  transform-origin: 50% 50%;
+  backface-visibility: visible;
+  will-change: transform;
   image-rendering: pixelated;
   pointer-events: none;
 }
@@ -2207,15 +2350,15 @@ body {
   pointer-events: none;
 }
 
-/* pirouette: the marked side's next dodge is spent inside the same sick swirl
-   minecraft lays over its nausea — the portal texture drifting across a screen
-   that will not stop turning */
-.ch-stage.ch-whirl {
-  animation: ch-whirl 0.75s linear infinite,
-    ch-whirl-lurch 1.15s ease-in-out infinite;
+/* pirouette: the marked side's next dodge is spent inside a screen that will
+   not hold still. a live displacement map is laid over the whole battle
+   screen, so the heart, the bullets, the box and the hud are all bent by the
+   same swirl — the screen is warped, never merely turned */
+#screen-challenge.ch-whirl {
+  filter: url("#nausea-swirl");
 }
 
-.ch-stage.ch-whirl::after {
+#screen-challenge.ch-whirl .ch-stage::after {
   content: "";
   position: absolute;
   inset: -55%;
@@ -2224,47 +2367,8 @@ body {
   background: url("assets/nausea.png") repeat;
   background-size: 230px 230px;
   mix-blend-mode: screen;
-  opacity: 0.8;
-  /* it has to stay still while the arena turns underneath it, so it turns back
-     at exactly the same rate, and drifts the whole time */
-  animation: ch-nausea-undo 0.75s linear infinite reverse,
-    ch-nausea-drift 2.6s linear infinite;
-}
-
-@keyframes ch-whirl {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* and the whole box heaves in and out while it turns, so the eye never once
-   gets a still frame to aim with */
-@keyframes ch-whirl-lurch {
-  0%,
-  100% {
-    scale: 1;
-  }
-  28% {
-    scale: 1.17;
-  }
-  58% {
-    scale: 0.86;
-  }
-  80% {
-    scale: 1.06;
-  }
-}
-
-@keyframes ch-nausea-undo {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  opacity: 0.55;
+  animation: ch-nausea-drift 2.6s linear infinite;
 }
 
 @keyframes ch-nausea-drift {

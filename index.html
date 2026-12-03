@@ -33,7 +33,7 @@
           <button class="opt menu-choice" type="button" data-action="characters">characters</button>
         </div>
         <button class="opt menu-choice" type="button" data-action="gacha">gacha rooms</button>
-        <button class="opt menu-choice menu-mail" type="button" data-action="mail">mail</button>
+        <button class="opt menu-choice menu-mail" type="button" data-action="mail">announcements<span class="ann-badge" id="ann-badge" hidden>!</span></button>
         <button class="opt menu-choice fan-open" type="button" data-action="fan" hidden>fan requests</button>
         <button class="opt menu-choice" type="button" data-action="achievements">achievements</button>
       </div>
@@ -70,7 +70,6 @@
   <section id="screen-chars" class="screen board" aria-label="characters">
     <h1 class="title">characters</h1>
     <div class="roster" id="char-roster"></div>
-    <button class="opt req-add" type="button" data-action="request" aria-label="request a character">+</button>
     <div class="box options wide">
       <button class="opt sel" type="button" data-action="menu">back to menu</button>
     </div>
@@ -78,53 +77,11 @@
 
   <section id="screen-request" class="screen board request" aria-label="request a character">
     <h1 class="title">request a character</h1>
-    <p class="req-step" id="req-step">1 &middot; pick a category</p>
-
-    <div class="req-list" id="req-cats">
-      <button class="opt req-card" type="button" data-cat="boss">
-        <span class="req-name">a boss</span>
-        <span class="req-note">someone with a fight in them</span>
-      </button>
-      <button class="opt req-card" type="button" data-cat="secret">
-        <span class="req-name">a secret boss</span>
-        <span class="req-note">the one hidden at the end</span>
-      </button>
-      <button class="opt req-card" type="button" data-cat="shop">
-        <span class="req-name">a shopkeeper</span>
-        <span class="req-note">someone with a counter and a line</span>
-      </button>
-      <button class="opt req-card" type="button" data-cat="minion">
-        <span class="req-name">a minion</span>
-        <span class="req-note">one of the small ones</span>
-      </button>
-      <button class="opt req-card" type="button" data-cat="other">
-        <span class="req-name">something else</span>
-        <span class="req-note">anything that does not fit</span>
-      </button>
-    </div>
-
-    <div class="req-list" id="req-types" hidden>
-      <button class="opt req-card" type="button" data-type="simple">
-        <span class="req-name">simple</span>
-        <span class="req-note">a name and the basics</span>
-      </button>
-      <button class="opt req-card" type="button" data-type="detailed">
-        <span class="req-name">detailed</span>
-        <span class="req-note">a name, a description, and at least 2 attacks</span>
-      </button>
-    </div>
-
-    <form class="req-form" id="req-form" autocomplete="off" hidden>
-      <input class="req-input" id="req-name" type="text" maxlength="40" placeholder="character name" aria-label="character name" spellcheck="false">
-      <textarea class="req-input req-about" id="req-about" maxlength="240" rows="3" placeholder="basic info" aria-label="basic information" spellcheck="false"></textarea>
-      <div class="req-attack-fields" id="req-attack-fields" hidden>
-        <input class="req-input" id="req-attack-1" type="text" maxlength="60" placeholder="attack 1" aria-label="first attack" spellcheck="false">
-        <input class="req-input" id="req-attack-2" type="text" maxlength="60" placeholder="attack 2" aria-label="second attack" spellcheck="false">
-      </div>
+    <form class="req-form" id="req-form" autocomplete="off">
+      <textarea class="req-input req-about" id="req-text" maxlength="240" rows="4" placeholder="who do you want to see?" aria-label="your request" spellcheck="false"></textarea>
       <p class="req-said" id="req-said" aria-live="polite"></p>
       <button class="opt req-send" type="submit">send the request</button>
     </form>
-
     <button class="opt back" id="req-back" type="button">back</button>
   </section>
 
@@ -147,6 +104,13 @@
     <button class="opt back" type="button" data-action="gacha-rooms">back to rooms</button>
   </section>
 
+  <section id="screen-room" class="screen room" aria-label="the room inbetween">
+    <button class="room-tree" id="room-tree" type="button" aria-label="a tree"></button>
+    <div class="room-dialogue" id="room-dialogue" hidden>
+      <p class="room-line" id="room-line"></p>
+    </div>
+  </section>
+
   <section id="screen-ach" class="screen board ach" aria-label="achievements">
     <h1 class="title">achievements</h1>
     <ul class="ach-list" id="ach-list"></ul>
@@ -160,16 +124,17 @@
   </section>
 
 
-  <section id="screen-mail" class="screen board mail" aria-label="mail">
-    <h1 class="title">mail</h1>
-    <p class="mail-empty" id="mail-empty">no mail yet.</p>
+  <section id="screen-mail" class="screen board mail" aria-label="announcements">
+    <h1 class="title">announcements</h1>
+    <p class="mail-empty" id="mail-empty">no announcements yet.</p>
     <ul class="mail-list" id="mail-list"></ul>
-    <button class="opt mail-write" type="button" data-action="write" hidden>write a mail</button>
+    <button class="opt mail-write" type="button" data-action="write" hidden>write an announcement</button>
+    <button class="opt mail-notify" type="button" id="ann-notify">receive notifications for updates</button>
     <button class="opt back" type="button" data-action="menu">back to menu</button>
   </section>
 
-  <section id="screen-letter" class="screen board letter" aria-label="write a mail">
-    <h1 class="title">write a mail</h1>
+  <section id="screen-letter" class="screen board letter" aria-label="write an announcement">
+    <h1 class="title">write an announcement</h1>
     <p class="req-step">send to</p>
     <div class="req-list" id="mail-to"></div>
     <form class="req-form" id="letter-form" autocomplete="off">
@@ -309,6 +274,7 @@
   </section>
 
   <section id="screen-challenge" class="screen challenge" aria-label="attack">
+    <p class="battle-note" id="battle-note" aria-live="polite" hidden></p>
     <div class="ch-head">
       <span class="ch-who" id="ch-who"></span>
       <div class="ch-timer" id="ch-timer">0.0</div>
@@ -358,6 +324,20 @@
     <span class="ach-toast-name" id="ach-toast-name"></span>
   </div>
 </div>
+
+<svg class="fx-defs" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <filter id="nausea-swirl" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.009 0.014" numOctaves="2" seed="5" result="warp">
+        <animate attributeName="baseFrequency" dur="4.6s" repeatCount="indefinite"
+          values="0.009 0.014;0.016 0.007;0.005 0.017;0.009 0.014" />
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="26" xChannelSelector="R" yChannelSelector="G">
+        <animate attributeName="scale" dur="2.3s" repeatCount="indefinite" values="10;34;10" />
+      </feDisplacementMap>
+    </filter>
+  </defs>
+</svg>
 
 <div id="screen-fade" aria-hidden="true"></div>
 
