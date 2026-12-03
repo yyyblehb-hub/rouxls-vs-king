@@ -262,7 +262,6 @@ const SOUND_LIBRARY = [
   { key: "laugh", name: "laugh", music: false },
   { key: "shoot", name: "shot", music: false },
   { key: "spit", name: "spit", music: false },
-  { key: "vanish", name: "vanish", music: false },
   { key: "gacha", name: "gacha click", music: false },
 ];
 

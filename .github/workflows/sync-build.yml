@@ -27,7 +27,7 @@ jobs:
                    chain-king.png chain-seg.png chain.png spade.png \
                    crate.png duck.png barrel.png laser-pointer.png soul.png \
                    kround-idle.png kround-bow.png kround-jump.png kround-stomp.png sparkle.png \
-                   prop-duck.png prop-chair.png prop-cloud.png vanish.mp3 \
+                   prop-duck.png prop-chair.png prop-cloud.png \
                    fonts/determination-mono.ttf themes/lancer.mp3; do
             curl -fsSL "$BASE/assets/$f" -o "assets/$f"
           done

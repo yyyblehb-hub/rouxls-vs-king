@@ -27,7 +27,6 @@ const audio = (function () {
     box: "assets/box.mp3",
     laugh: "assets/laugh.mp3",
     shoot: "assets/shoot.mp3",
-    vanish: "assets/vanish.mp3",
     jevil: "assets/themes/jevil.mp3",
     spit: "assets/jevil-shot.mp3",
     gacha: "assets/gacha-click.m4a",
@@ -106,7 +105,6 @@ const audio = (function () {
   let ultMode = false;
   let boxMode = false;
   let jingleEl = null;
-  let vanishEl = null;
 
   function ensure() {
     try {
@@ -256,24 +254,6 @@ const audio = (function () {
       return;
     }
     if (state.screen === "fight") fight(state.fightTheme || "alt");
-  }
-
-  function vanish() {
-    try {
-      const fresh = !vanishEl;
-      if (fresh) {
-        vanishEl = new Audio();
-        vanishEl.volume = 0.6;
-      }
-      vanishEl.currentTime = 0;
-      if (fresh) playPath(vanishEl, THEMES.vanish);
-      else {
-        const played = vanishEl.play();
-        if (played && played.catch) played.catch(function () {});
-      }
-    } catch (error) {
-      /* no sound, carry on */
-    }
   }
 
   let digEl = null;
@@ -557,7 +537,6 @@ const audio = (function () {
     stopMusic: stopMusic,
     setSilent: setSilent,
     winJingle: winJingle,
-    vanish: vanish,
     dig: dig,
     stopDig: stopDig,
     ult: ult,

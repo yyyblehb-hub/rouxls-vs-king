@@ -266,6 +266,12 @@ body {
   flex: 0 0 auto;
 }
 
+/* mail is a small button like characters, not a full-width bar */
+#screen-menu .menu-choices .menu-mail {
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
+
 #screen-menu .menu-code {
   width: 100%;
   min-height: clamp(52px, 6.8vh, 64px);
