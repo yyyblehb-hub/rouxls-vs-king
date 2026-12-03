@@ -773,6 +773,10 @@ function soulCanDig() {
 // it is and, on the watching side, drive it from there
 var liveSoul = null;
 
+// how far past the soul's own hurtbox a projectile still counts as a graze:
+// a thin ring, exactly the band the white heart on screen is drawn at
+var GRAZE_BAND = 12;
+
 function createSoulBox(stage, api, options) {
   const opts = options || {};
   // the watcher never plays: its soul is moved by the other screen
@@ -801,6 +805,15 @@ function createSoulBox(stage, api, options) {
   const heart = document.createElement("div");
   heart.className = "sb-heart" + (dug ? " is-dug" : "");
   heart.innerHTML = dug ? dugSoulMarkup() : heartMarkup();
+
+  // the graze ring: a white heart drawn just outside the soul, so the band
+  // that counts as a graze is exactly the band the player can see
+  const grazeShell = document.createElement("div");
+  grazeShell.className = "sb-graze";
+  grazeShell.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7 4.8 13.8a4.8 4.8 0 0 1 7.2-6.2 4.8 4.8 0 0 1 7.2 6.2z"/></svg>';
+  box.appendChild(grazeShell);
+
   box.appendChild(heart);
   stage.appendChild(box);
 
@@ -856,6 +869,7 @@ function createSoulBox(stage, api, options) {
     x: 0,
     y: 0,
     flash: 0,
+    graze: 0,
     drag: null,
     keys: [],
     mirror: mirror,
@@ -863,6 +877,17 @@ function createSoulBox(stage, api, options) {
   };
 
   liveSoul = soul;
+
+  // the shell is the band itself: the soul's radius plus the graze band
+  const grazeRing = (soul.R + GRAZE_BAND) * 2;
+  grazeShell.style.width = grazeRing + "px";
+  grazeShell.style.height = grazeRing + "px";
+
+  // one frame of grazing lights it: it then fades on its own
+  soul.grazeShow = function () {
+    soul.graze = 1;
+    soul.draw();
+  };
 
   soul.measure = function () {
     const rect = box.getBoundingClientRect();
@@ -885,6 +910,18 @@ function createSoulBox(stage, api, options) {
     heart.style.transform =
       "translate(" + (soul.x - soul.R) + "px," + (soul.y - soul.R) + "px)";
     heart.classList.toggle("hurt", soul.flash > 0);
+
+    // the ring is white while something is inside it, then darkens as it fades
+    const g = soul.graze || 0;
+    const shade = Math.round(96 + 159 * g);
+    grazeShell.style.opacity = String(g);
+    grazeShell.style.color = "rgb(" + shade + "," + shade + "," + shade + ")";
+    grazeShell.style.transform =
+      "translate(" +
+      (soul.x - grazeRing / 2) +
+      "px," +
+      (soul.y - grazeRing / 2) +
+      "px)";
     if (capeWrap) {
       // it vanishes the moment the last point of guard is spent
       capeWrap.style.opacity = fight && fight.guard > 0 ? "1" : "0";
@@ -983,6 +1020,8 @@ function createSoulBox(stage, api, options) {
   }
 
   soul.tick = function (delta) {
+    // no graze this frame: the shell lets go on its own
+    soul.graze = Math.max(0, soul.graze - delta * 2.6);
     if (mirror) {
       const remote = soul.remote;
       if (remote) {
@@ -1139,7 +1178,8 @@ function makeDuck(stage, api) {
     soul.tick(delta);
 
     // hovering around the duck without touching it grazes
-    if (!hit) grazeFeed(delta, gapToDuck() < soul.R + 18);
+    const duckGap = gapToDuck();
+    if (!hit && duckGap > soul.R) grazeFeed(delta, duckGap < soul.R + GRAZE_BAND);
 
     if (!hit && touching()) {
       hit = true;
@@ -1305,14 +1345,14 @@ function makeLaser(stage, api) {
 
     // the dot and the junk it drags graze as they pass
     if (!touches()) {
-      let near = Math.hypot(soul.x - dx, soul.y - dy) < soul.R + 7 + 16;
+      let near = Math.hypot(soul.x - dx, soul.y - dy) < soul.R + 7 + GRAZE_BAND;
       if (!near) {
         near = props.some(function (prop) {
           const w = prop.size;
           const h = prop.size * 0.8;
           const nx = clamp(soul.x, prop.x - w / 2, prop.x + w / 2);
           const ny = clamp(soul.y, prop.y - h / 2, prop.y + h / 2);
-          return Math.hypot(soul.x - nx, soul.y - ny) < soul.R + 16;
+          return Math.hypot(soul.x - nx, soul.y - ny) < soul.R + GRAZE_BAND;
         });
       }
       grazeFeed(delta, near);
@@ -1457,10 +1497,14 @@ function makeStomps(stage, api, opts) {
       if (foot.phase === "fall") {
         const p = Math.min(1, foot.t / FALL);
         foot.boot.style.transform = "translate(-50%," + (-112 + p * 112) + "%)";
-        // the air just beside a falling boot grazes
+        // the air just beside a falling boot grazes; under it is a hit
+        const underBoot =
+          soul.x > foot.x - soul.R && soul.x < foot.x + foot.w + soul.R;
         grazeFeed(
           delta,
-          soul.x > foot.x - soul.R - 22 && soul.x < foot.x + foot.w + soul.R + 22
+          !underBoot &&
+            soul.x > foot.x - soul.R - GRAZE_BAND &&
+            soul.x < foot.x + foot.w + soul.R + GRAZE_BAND
         );
         if (p >= 1) {
           if (soul.x > foot.x - soul.R && soul.x < foot.x + foot.w + soul.R) {
@@ -2236,7 +2280,7 @@ function makeChainShot(stage, api) {
         "translate(" + chain.x + "px," + chain.y + "px)";
 
       const gap = gapOf(chain);
-      if (gap < soul.R + 18) near = true;
+      if (gap >= soul.R && gap < soul.R + GRAZE_BAND) near = true;
       if (gap < soul.R && invuln <= 0) {
         const dealt = soul.hurt(DAMAGE);
         invuln = 0.75;
@@ -2313,15 +2357,20 @@ function makeSpit(stage, api) {
   const DAMAGE = 2;
   // he barely shows himself before the volley, and he is gone again the moment
   // it is out: the whole attack is a fast snap, not a wind-up
-  const WINDUP = 0.34;
-  const LEAVE = 0.16;
-  const VOLLEY_CD = 0.85;
+  // one volley a second, all fight long: he is already gone again by the time
+  // the last shot reaches the box
+  const WINDUP = 0.26;
+  const LEAVE = 0.12;
+  const VOLLEY_CD = 0.62;
+  // any wall can hold him: left, right, top or bottom, never the same twice
+  const SIDES = ["left", "right", "top", "bottom"];
   const shots = [];
   let sprite = null;
   let invuln = 0;
   let hits = 0;
   let damage = 0;
-  let cd = 0.3;
+  let cd = 0.2;
+  let lastSide = "";
 
   // the box, measured inside the stage, so shots can start outside a wall
   const area = arenaMeter(stage, boxEl, function (rect, outer) {
@@ -2336,41 +2385,78 @@ function makeSpit(stage, api) {
   function spawn() {
     const box = area();
     const size = clamp(box.h * 0.5, 96, 250);
-    const left = Math.random() < 0.5;
+    // he picks a wall, but never the one he just used: the spits keep coming
+    // from a different side every second
+    let side = SIDES[Math.floor(Math.random() * SIDES.length)];
+    if (side === lastSide) side = SIDES[(SIDES.indexOf(side) + 1) % SIDES.length];
+    lastSide = side;
+
+    const along = side === "left" || side === "right";
     // the sprites are trimmed to their own art, so each pose has its own shape
-    const ratio = left ? 0.93 : 0.903;
+    const ratio = side === "left" ? 0.93 : 0.903;
     const h = size * ratio;
+    // top and bottom are the same pose turned onto the wall, so the mouth still
+    // points into the box
+    const rot = side === "top" ? 90 : side === "bottom" ? -90 : 0;
+    const spanX = along ? size : h;
+    const spanY = along ? h : size;
 
     const el = document.createElement("img");
     el.className = "jv-spit";
     // his art is named for the way he is turned, not the wall he stands at: a
     // jevil facing right is the one that belongs against the box's left wall.
-    el.src = left ? "assets/jevil-spit-right.png" : "assets/jevil-spit-left.png";
+    el.src =
+      side === "right" ? "assets/jevil-spit-left.png" : "assets/jevil-spit-right.png";
     el.alt = "";
     el.draggable = false;
     el.style.width = size + "px";
     el.style.height = h + "px";
 
-    // the whole sprite stays on the stage and leans in over the wall: nothing
-    // is sheared off by the edge of the screen any more
-    const want = left ? box.left - size * 0.42 : box.left + box.w - size * 0.58;
-    const x = clamp(want, 0, Math.max(0, stage.clientWidth - size));
-    const y = clamp(
-      box.top + Math.random() * Math.max(1, box.h - h * 0.8),
-      0,
-      Math.max(0, stage.clientHeight - h)
-    );
+    // the middle of the picture sits just inside its wall, so he leans in over
+    // the box, and it is clamped so the whole sprite stays on the stage: no
+    // screen edge shears him off any more
+    let cx;
+    let cy;
+    if (side === "left") {
+      cx = box.left + size * 0.08;
+      cy = box.top + h * 0.4 + Math.random() * Math.max(1, box.h - h * 0.8);
+    } else if (side === "right") {
+      cx = box.left + box.w - size * 0.08;
+      cy = box.top + h * 0.4 + Math.random() * Math.max(1, box.h - h * 0.8);
+    } else if (side === "top") {
+      cy = box.top + size * 0.08;
+      cx = box.left + h * 0.4 + Math.random() * Math.max(1, box.w - h * 0.8);
+    } else {
+      cy = box.top + box.h - size * 0.08;
+      cx = box.left + h * 0.4 + Math.random() * Math.max(1, box.w - h * 0.8);
+    }
+    cx = clamp(cx, spanX / 2, Math.max(spanX / 2, stage.clientWidth - spanX / 2));
+    cy = clamp(cy, spanY / 2, Math.max(spanY / 2, stage.clientHeight - spanY / 2));
 
-    el.style.transform = "translate(" + x + "px," + y + "px)";
+    el.style.transform =
+      "translate(" +
+      (cx - size / 2) +
+      "px," +
+      (cy - h / 2) +
+      "px)" +
+      (rot ? " rotate(" + rot + "deg)" : "");
     stage.appendChild(el);
+
+    // where the mouth ends up once the pose is turned: the trimmed art puts it
+    // on the side of the picture that faces the box
+    const fx = side === "right" ? 0.34 : 0.66;
+    const dx = (fx - 0.5) * size;
+    const dy = (0.44 - 0.5) * h;
+    const a = (rot * Math.PI) / 180;
+    const mouthX = cx + dx * Math.cos(a) - dy * Math.sin(a);
+    const mouthY = cy + dx * Math.sin(a) + dy * Math.cos(a);
 
     sprite = {
       el: el,
-      x: x,
-      y: y,
       w: size,
       h: h,
-      left: left,
+      mouthX: mouthX,
+      mouthY: mouthY,
       t: 0,
       fired: false,
       life: 0,
@@ -2381,9 +2467,8 @@ function makeSpit(stage, api) {
     const s = sprite;
     if (!s) return;
 
-    // the mouth sits toward the arena side of the trimmed sprite
-    const mouthX = s.x + s.w * (s.left ? 0.66 : 0.34);
-    const mouthY = s.y + s.h * 0.44;
+    const mouthX = s.mouthX;
+    const mouthY = s.mouthY;
 
     const box = area();
     const heartX = box.left + soul.x;
@@ -2468,7 +2553,8 @@ function makeSpit(stage, api) {
         "deg)";
 
       const gap = Math.hypot(heartX - shot.x, heartY - shot.y);
-      if (gap < shot.w * 0.45 + soul.R + 18) near = true;
+      const reach = shot.w * 0.45 + soul.R;
+      if (gap >= reach && gap < reach + GRAZE_BAND) near = true;
       if (gap < shot.w * 0.45 + soul.R && invuln <= 0) {
         const dealt = soul.hurt(DAMAGE);
         invuln = 0.7;
@@ -2526,26 +2612,75 @@ function makeCarousel(stage, api) {
 
   const DAMAGE = 2;
   const HORSES = ["assets/jevil-horse.png", "assets/jevil-horse2.png"];
+  const HORSE_RATIO = [0.815, 0.932];
+  const DUCK = "assets/jevil-duck.png";
   const items = [];
   let t = 0;
   let hits = 0;
   let damage = 0;
+  let invuln = 0;
 
-  function add(ring, index, total, src, hidden, ratio) {
+  // the ride remembers him: every carousel in a match is one step further on,
+  // one more sprite in each row and a faster turn. it never goes back down,
+  // and the third time he plays it is the full pattern
+  const runs = ((typeof fight !== "undefined" && fight.carouselUses) || 0) + 1;
+  if (typeof fight !== "undefined") fight.carouselUses = runs;
+  const step = Math.min(runs - 1, 2);
+  const pace = 1 + step * 0.14;
+
+  // three rows, all turning the same way: one over the middle, one under it,
+  // and one in between that rides the gap the other two open as they sway.
+  // a sprite runs right across the box on its near pass, left on its far one,
+  // and up and down the whole way, so every row breathes open and shut
+  const ROWS = [
+    {
+      y: 0.16,
+      sway: 0.075,
+      rx: 0.6,
+      speed: 1.2,
+      phase: 0,
+      count: 3 + step,
+      base: 0.19,
+      min: 34,
+      max: 96,
+    },
+    {
+      y: 0.5,
+      sway: 0.09,
+      rx: 0.56,
+      speed: 1.5,
+      phase: Math.PI / 2,
+      count: 2 + step,
+      duck: true,
+      base: 0.16,
+      min: 30,
+      max: 78,
+    },
+    {
+      y: 0.84,
+      sway: 0.075,
+      rx: 0.6,
+      speed: 1.05,
+      phase: Math.PI,
+      count: 3 + step,
+      base: 0.19,
+      min: 34,
+      max: 96,
+    },
+  ];
+
+  function add(row, index) {
     const el = document.createElement("img");
     el.className = "car-item";
-    el.src = src;
+    el.src = row.duck ? DUCK : HORSES[index % 2];
     el.alt = "";
     el.draggable = false;
-    if (hidden) el.style.display = "none";
     stage.appendChild(el);
     items.push({
       el: el,
-      ring: ring,
-      a0: (Math.PI * 2 * index) / total,
-      hidden: !!hidden,
-      ratio: ratio,
-      cd: 0,
+      row: row,
+      a0: (Math.PI * 2 * index) / row.count,
+      ratio: row.duck ? 0.805 : HORSE_RATIO[index % 2],
       x: 0,
       y: 0,
       w: 0,
@@ -2553,45 +2688,28 @@ function makeCarousel(stage, api) {
     });
   }
 
-  // the horses come first; the ducks join the ride halfway through. the ratio
-  // is each picture's own height over its width, so nothing is squashed
-  for (let i = 0; i < 8; i += 1) {
-    add(0, i, 8, HORSES[i % 2], false, i % 2 ? 0.932 : 0.815);
-  }
-  for (let i = 0; i < 6; i += 1) {
-    add(1, i, 6, "assets/jevil-duck.png", true, 0.805);
-  }
-
-  // two rings, and every piece is actually turned in three dimensions: it is
-  // drawn with a real rotateY, so it goes edge-on round the sides and shows
-  // its back on the far half, growing and shrinking with the depth
-  const RINGS = [
-    { rx: 0.58, ry: 0.46, speed: 1.55, base: 0.26, min: 44, max: 150, from: 0 },
-    { rx: 0.7, ry: 0.56, speed: 1.95, base: 0.55, min: 110, max: 320, from: 6.5 },
-  ];
+  // the ratio is each picture's own height over its width, so nothing is
+  // squashed: the ducks ride the middle row, the horses the other two
+  ROWS.forEach(function (row) {
+    for (let i = 0; i < row.count; i += 1) add(row, i);
+  });
 
   function place(item) {
     const at = area();
-    const ring = RINGS[item.ring];
+    const row = item.row;
 
-    if (item.hidden) {
-      if (t < ring.from) return;
-      item.hidden = false;
-      item.el.style.display = "block";
-    }
-
-    // the carousel turns about the box's middle; the far side is the top of
-    // the ring, the near side the bottom, and both rings run opposite ways
-    const a = item.a0 + t * ring.speed * (item.ring === 0 ? 1 : -1);
+    // every row turns the same way: a sprite at the top of its sway is the far
+    // side of the ride, at the bottom of it the near side
+    const a = item.a0 + t * row.speed * pace + row.phase;
     const depth = Math.cos(a);
     const near = (depth + 1) / 2;
     const scale = 0.72 + 0.5 * near;
     const span = Math.min(soul.w, soul.h);
-    const size = clamp(span * ring.base, ring.min, ring.max) * scale;
+    const size = clamp(span * row.base, row.min, row.max) * scale;
     const h = size * item.ratio;
 
-    const cx = soul.w / 2 + Math.sin(a) * soul.w * ring.rx;
-    const cy = soul.h / 2 + depth * soul.h * ring.ry;
+    const cx = soul.w * 0.5 + Math.sin(a) * soul.w * row.rx;
+    const cy = soul.h * row.y + depth * soul.h * row.sway;
 
     // what the turning sprite actually covers from the front is its own width
     // times the cosine: the hitbox is that same slice, never the full card
@@ -2619,20 +2737,19 @@ function makeCarousel(stage, api) {
   function tick(delta) {
     soul.tick(delta);
     t += delta;
+    invuln = Math.max(0, invuln - delta);
 
     let near = false;
 
     items.forEach(function (item) {
-      item.cd = Math.max(0, item.cd - delta);
       place(item);
-      if (item.hidden) return;
 
       const nx = clamp(soul.x, item.x, item.x + item.w);
       const ny = clamp(soul.y, item.y, item.y + item.h);
       const gap = Math.hypot(soul.x - nx, soul.y - ny);
-      if (gap < soul.R + 16) near = true;
-      if (gap < soul.R && item.cd <= 0) {
-        item.cd = 0.7;
+      if (gap >= soul.R && gap < soul.R + GRAZE_BAND) near = true;
+      if (gap < soul.R && invuln <= 0) {
+        invuln = 0.7;
         const dealt = soul.hurt(DAMAGE);
         soul.flash = 0.3;
         if (dealt > 0) {
@@ -2720,7 +2837,8 @@ function makeBlades(stage, api) {
         "deg)";
 
       const gap = Math.hypot(soul.x - blade.x, soul.y - blade.y);
-      if (gap < size * 0.3 + soul.R + 16) near = true;
+      const reach = size * 0.3 + soul.R;
+      if (gap >= reach && gap < reach + GRAZE_BAND) near = true;
       if (gap < size * 0.3 + soul.R && invuln <= 0) {
         const dealt = soul.hurt(DAMAGE);
         invuln = 0.7;
@@ -2913,7 +3031,7 @@ function makeDelusion(stage, api) {
       const nx = clamp(soul.x, knife.x, knife.x + knife.w);
       const ny = clamp(soul.y, knife.y - knife.h, knife.y);
       const gap = Math.hypot(soul.x - nx, soul.y - ny);
-      if (gap < soul.R + 14) near = true;
+      if (gap >= soul.R && gap < soul.R + GRAZE_BAND) near = true;
       if (gap < soul.R && invuln <= 0) takeDamage();
 
       if (knife.big) {

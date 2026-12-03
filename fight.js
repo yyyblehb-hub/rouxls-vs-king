@@ -66,9 +66,10 @@ const FIGHT_ATTACKS = {
       id: "worms",
       name: "thy wormeth",
       cost: 5,
-      desc: "8s",
+      desc: "act · only with holes to dig",
       duration: 8,
       act: true,
+      needsWorms: true,
       make: makeWorms,
     },
   ],
@@ -300,7 +301,7 @@ const FIGHT_ATTACKS = {
       id: "carousel",
       name: "carousel",
       cost: 15,
-      desc: "16s · horses and ducks sweep past · 2 hp",
+      desc: "16s · three rows · grows every use · 2 hp",
       duration: 16,
       kind: "carousel",
       make: makeCarousel,
@@ -367,6 +368,7 @@ const fight = {
   ally: null,
   throws: 0,
   recruitUses: 0,
+  carouselUses: 0,
 };
 
 state.fight = fight;
@@ -424,39 +426,60 @@ function payTurnFloor() {
   if (fight.tp[player] < 5) fight.tp[player] = 5;
 }
 
-// rapid graze: sitting just outside a hurtbox feeds tp, five tp every three
-// seconds, in every attack that has something to brush against
+// grazing: a thin ring just outside the soul's own hurtbox pays tp. every
+// attack only reports something inside that ring and not touching the soul, so
+// a direct hit never counts. a new graze pays at once, then one more every
+// 0.6s it is held.
 var grazePool = 0;
+var grazeOn = false;
+var grazeFor = null;
 
 function grazeFeed(delta, near) {
-  if (!near) {
+  const challenge = state.mini;
+
+  // a new dodge always starts from a clean slate
+  if (challenge !== grazeFor) {
+    grazeFor = challenge;
     grazePool = 0;
-    return;
+    grazeOn = false;
   }
 
-  const challenge = state.mini;
-  if (!challenge || challenge.mirror || challenge.over) {
+  const live = !!(near && challenge && !challenge.mirror && !challenge.over);
+
+  if (!live) {
     grazePool = 0;
+    grazeOn = false;
     return;
   }
 
   const mode = (typeof state !== "undefined" && state.graze) || "on";
   const taunted = !!(fight && fight.taunt);
-  if (mode === "off" && !taunted) return;
-
-  grazePool += delta;
-  if (grazePool < 0.6) return;
-  grazePool -= 0.6;
-
-  function pay(player) {
-    if (!player) return;
-    addTp(player, 1);
+  if (mode === "off" && !taunted) {
+    grazePool = 0;
+    grazeOn = false;
+    return;
   }
 
-  if (mode !== "off") pay(challenge.target);
-  if (mode === "on") pay(challenge.attacker);
-  if (taunted) pay(kingSide());
-  paintChallengeHud();
+  // the white heart answers on the very frame something enters the band
+  const soul = typeof liveSoul !== "undefined" ? liveSoul : null;
+  if (soul && soul.grazeShow) soul.grazeShow();
+
+  // the first frame of a graze pays on the spot, so it always registers
+  if (!grazeOn) {
+    grazeOn = true;
+    grazePool = 0.6;
+  }
+  grazePool += delta;
+
+  let paid = false;
+  while (grazePool >= 0.6) {
+    grazePool -= 0.6;
+    if (mode !== "off") addTp(challenge.target, 1);
+    if (mode === "on") addTp(challenge.attacker, 1);
+    if (taunted) addTp(kingSide(), 1);
+    paid = true;
+  }
+  if (paid) paintChallengeHud();
 }
 
 function attackCost(def) {
@@ -646,6 +669,7 @@ function startFight(theme) {
   fight.ally = null;
   fight.throws = 0;
   fight.recruitUses = 0;
+  fight.carouselUses = 0;
   fight.anyoneOwner = null;
   if (typeof audio !== "undefined" && audio.stopUlt) audio.stopUlt();
   state.ko = false;
@@ -764,6 +788,12 @@ function renderFight() {
     });
   }
 
+  // an act with nothing to act on is not on the list at all: thy wormeth only
+  // shows up once there are holes in the ground to find
+  defs = defs.filter(function (def) {
+    return !def.needsWorms || fight.dug;
+  });
+
   defs.forEach(function (def, index) {
     const price = attackCost(def);
     const locked =
@@ -863,6 +893,7 @@ function startAttack(def) {
     setTimeout(renderFight, 1400);
     return;
   }
+  if (def.needsWorms && !fight.dug) return;
   if (def.id === "pacify" && !fight.tired) {
     const sorry = document.getElementById("attack-for");
     sorry.textContent = "* he is not tired yet.";
@@ -879,6 +910,14 @@ function startAttack(def) {
   }
 
   fight.tp[attacker] -= price;
+
+  // an act that is only a card being played resolves on the spot: no battle
+  // box, no words on it, the turn is simply spent. recruit keeps its picker,
+  // and thy wormeth keeps its dig when there are holes to dig in.
+  if (def.act && def.id !== "recruit" && !def.needsWorms) {
+    resolveAct(def, attacker);
+    return;
+  }
 
   // the picker and the throw belong to whoever is holding the phone
   if (def.localOnly && NET.online) {
@@ -905,6 +944,68 @@ function startAttack(def) {
   }
 
   openChallenge(def, attacker, otherOf(attacker));
+}
+
+/* ---------- acts: the card is played, the turn is over ---------- */
+
+// an act used to open the battle screen just to print one line and wait for it.
+// its effect happens here instead, and then the turn passes exactly as if a
+// dodge had ended: nothing opens, nothing is said, the fight is still there.
+function resolveAct(def, attacker) {
+  const foe = otherOf(attacker);
+
+  if (def.id === "kaard") {
+    // no damage, just paperwork: the other side only gets to act for two turns
+    fight.lock = { player: foe, turns: 2 };
+  } else if (def.id === "taunt") {
+    fight.taunt = true;
+  } else if (def.id === "guard") {
+    fight.guard = 3;
+  } else if (def.id === "shield") {
+    fight.shield = { owner: attacker, rounds: 3 };
+  } else if (def.id === "toast") {
+    fight.hp[foe] = Math.max(0, Math.round((fight.hp[foe] - 0.5) * 10) / 10);
+    const line = "a toast, to you.";
+    if (typeof appendChatLine === "function") appendChatLine(attacker, line);
+    if (typeof showChatBubble === "function") showChatBubble(attacker, line);
+  } else if (def.id === "pirouette") {
+    fight.whirl = foe;
+  } else if (def.id === "deal") {
+    fight.devilDeal = true;
+  } else if (def.id === "pacify") {
+    const jevilSide =
+      state.picks.p1 === "jevil" ? "p1" : state.picks.p2 === "jevil" ? "p2" : null;
+    if (jevilSide) fight.hp[jevilSide] = 0;
+    if (typeof clearSpectate === "function") clearSpectate();
+    knockOut();
+    return;
+  }
+
+  // the turn bookkeeping a finished challenge would have done
+  if (fight.lock && fight.lock.player === attacker) {
+    fight.lock.turns -= 1;
+    if (fight.lock.turns <= 0) fight.lock = null;
+  }
+
+  if (fight.anyone > 0 && fight.anyoneOwner === attacker) {
+    fight.anyone -= 1;
+    if (fight.anyone <= 0) {
+      fight.anyone = 0;
+      fight.hp[fight.anyoneOwner] = 0;
+      knockOut();
+      return;
+    }
+  }
+
+  fight.turn = foe;
+  payTurnFloor();
+  go("fight");
+  renderFight();
+  if (NET.online) NET.send("next", netSnapshot());
+
+  if (fight.ally && fight.ally.side === fight.turn && !state.ko) {
+    setTimeout(allySwing, 500);
+  }
 }
 
 function openSpectate(def, attacker, target) {
@@ -1308,8 +1409,11 @@ function netSnapshot(extra) {
     ally: fight.ally,
     throws: fight.throws,
     recruitUses: fight.recruitUses,
+    carouselUses: fight.carouselUses || 0,
     anyone: fight.anyone,
     anyoneOwner: fight.anyoneOwner,
+    taunt: !!fight.taunt,
+    guard: fight.guard || 0,
     tired: !!fight.tired,
     pacifyFor: fight.pacifyFor || null,
     whirl: fight.whirl || null,
@@ -1328,10 +1432,13 @@ function applyNet(message) {
   if (message.lock !== undefined) fight.lock = message.lock;
   if (message.anyone !== undefined) fight.anyone = message.anyone;
   if (message.anyoneOwner !== undefined) fight.anyoneOwner = message.anyoneOwner;
+  if (message.taunt !== undefined) fight.taunt = !!message.taunt;
+  if (message.guard !== undefined) fight.guard = message.guard;
   if (message.shield !== undefined) fight.shield = message.shield;
   if (message.ally !== undefined) fight.ally = message.ally;
   if (message.throws !== undefined) fight.throws = message.throws;
   if (message.recruitUses !== undefined) fight.recruitUses = message.recruitUses;
+  if (message.carouselUses !== undefined) fight.carouselUses = message.carouselUses;
   if (message.tired !== undefined) fight.tired = !!message.tired;
   if (message.pacifyFor !== undefined) fight.pacifyFor = message.pacifyFor;
   if (message.whirl !== undefined) fight.whirl = message.whirl;
@@ -1500,6 +1607,9 @@ NET.on("next", function (message) {
   applyNet(message);
   clearSpectate();
   go("fight");
+  // an act never leaves the fight screen, so the list and the turn marker have
+  // to be redrawn here instead of by the screen change
+  if (state.screen === "fight") renderFight();
 });
 
 NET.on("ko", function (message) {
@@ -2432,7 +2542,6 @@ function makeChainmail(stage, api, options) {
   const spikeDamage = opts.spikeDamage || 4;
   const bikeDamage = opts.bikeDamage || 3;
   const bulletDamage = opts.bulletDamage || 2;
-  const GRAZE_BAND = 18;
 
   const bullets = [];
   let bulletPx = 24;
@@ -3042,10 +3151,9 @@ function makeChainmail(stage, api, options) {
     if (opts.spades) {
       for (let i = 0; i < spades.length; i += 1) {
         const spade = spades[i];
-        if (
-          Math.hypot(heartX - spade.x, heartY - spade.y) <
-          spade.radius + HEART_R + GRAZE_BAND
-        ) {
+        const reach = spade.radius + HEART_R;
+        const d = Math.hypot(heartX - spade.x, heartY - spade.y);
+        if (d >= reach && d < reach + GRAZE_BAND) {
           grazing = true;
           break;
         }
@@ -3075,7 +3183,7 @@ function makeChainmail(stage, api, options) {
           invuln = 0.7;
           flash = 0.3;
         }
-        if (dist < reach + HEART_R + GRAZE_BAND) grazing = true;
+        if (dist >= reach + HEART_R && dist < reach + HEART_R + GRAZE_BAND) grazing = true;
         if (
           b.life <= 0 ||
           b.x < -bulletPx ||
