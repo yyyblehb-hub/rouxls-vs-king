@@ -325,6 +325,72 @@ const FIGHT_ATTACKS = {
       make: makeDelusion,
     },
   ],
+  duo: [
+    {
+      id: "hathyheal",
+      name: "hathy heal",
+      cost: 10,
+      desc: "act · +0.5 hp",
+      duration: 0.5,
+      act: true,
+      make: makeDuoAct,
+    },
+    {
+      id: "flee",
+      name: "flee",
+      cost: 3,
+      desc: "act · 50/50 · king never lets you",
+      duration: 0.5,
+      act: true,
+      blockedBy: "fleeBlocked",
+      make: makeDuoAct,
+    },
+    {
+      id: "sider",
+      name: "rudinn sider",
+      cost: 8,
+      desc: "12s · four lanes from each side · 2 hp",
+      duration: 12,
+      kind: "duo",
+      make: makeDuoSider,
+    },
+    {
+      id: "downsider",
+      name: "rudinn downsider",
+      cost: 14,
+      desc: "14s · four from each side and the floor · 2 hp",
+      duration: 14,
+      kind: "duo",
+      make: makeDuoDownsider,
+    },
+    {
+      id: "hurt",
+      name: "rudinn's hurt",
+      cost: 18,
+      desc: "12s · one heart round the middle · 4 hp",
+      duration: 12,
+      kind: "duo",
+      make: makeDuoHurt,
+    },
+    {
+      id: "love",
+      name: "hathy's love",
+      cost: 3,
+      desc: "12s · three spinning ambushes · 2 hp",
+      duration: 12,
+      kind: "duo",
+      make: makeDuoLove,
+    },
+    {
+      id: "combined",
+      name: "combined attack",
+      cost: 20,
+      desc: "14s · the circle and the ambushes at once",
+      duration: 14,
+      kind: "duo",
+      make: makeDuoCombined,
+    },
+  ],
 };
 
 const THROW_DEF = {
@@ -642,7 +708,9 @@ function startTestAttack(characterId, def) {
   openChallenge(def, "p1", "p2");
 }
 
-function startFight(theme) {
+// the versus intro owns the entry to a battle: app.js' startFight plays it and
+// calls this once it is done, so the fight is only ever set up behind it
+function startBattleNow(theme) {
   state.testRoom = false;
   fight.turn = "p1";
   fight.tp = { p1: 5, p2: 5 };
@@ -655,6 +723,8 @@ function startFight(theme) {
   fight.tired = false;
   fight.whirl = null;
   fight.devilDeal = false;
+  fight.fleeBlocked = false;
+  state.actAt = 0;
   // the moment the fight with jevil starts, his enemy is handed pacify: it sits
   // in the list from the first turn, greyed out until the knives are survived
   const jevilSide =
@@ -789,9 +859,12 @@ function renderFight() {
   }
 
   // an act with nothing to act on is not on the list at all: thy wormeth only
-  // shows up once there are holes in the ground to find
+  // shows up once there are holes in the ground to find, and the duo does not
+  // get to try fleeing from king twice
   defs = defs.filter(function (def) {
-    return !def.needsWorms || fight.dug;
+    if (def.needsWorms && !fight.dug) return false;
+    if (def.blockedBy && fight[def.blockedBy]) return false;
+    return true;
   });
 
   defs.forEach(function (def, index) {
@@ -883,9 +956,16 @@ function actNice() {
 
 function startAttack(def) {
   if (state.ko) return;
+  // the versus screen is not a place to play a card
+  if (state.introLock || state.introPlaying) return;
   const attacker = fight.turn;
 
   if (NET.online && attacker !== NET.mine()) return;
+
+  // two fast taps on the same act must not spend the tp, or heal, twice
+  if (def.act && state.actAt && Date.now() - state.actAt < 400) return;
+  if (def.act) state.actAt = Date.now();
+  if (def.blockedBy && fight[def.blockedBy]) return;
 
   if (lockedOut(attacker) && !def.act) {
     const line = document.getElementById("attack-for");
@@ -968,6 +1048,46 @@ function resolveAct(def, attacker) {
     const line = "a toast, to you.";
     if (typeof appendChatLine === "function") appendChatLine(attacker, line);
     if (typeof showChatBubble === "function") showChatBubble(attacker, line);
+  } else if (def.id === "hathyheal") {
+    // hathy mends the soul: half a point, never over the top of the bar
+    const cap = maxHpOf(attacker);
+    const mended = Math.min(cap, Math.round((fight.hp[attacker] + 0.5) * 10) / 10);
+    const gained = Math.round((mended - fight.hp[attacker]) * 10) / 10;
+    fight.hp[attacker] = mended;
+    const line = "hathy mends the soul. +" + gained + " hp";
+    if (typeof appendChatLine === "function") appendChatLine(attacker, line);
+    if (typeof showChatBubble === "function") showChatBubble(attacker, line);
+  } else if (def.id === "flee") {
+    // king stops it dead: no roll, no escape animation, and flee is gone for
+    // the rest of the battle
+    if (state.picks[foe] === "king") {
+      fight.fleeBlocked = true;
+      const tryLine = "Rudinn & Hathy tried to flee!!";
+      const stopLine = "...But King stopped it!";
+      if (typeof appendChatLine === "function") {
+        appendChatLine(attacker, tryLine);
+        appendChatLine(foe, stopLine);
+      }
+      if (typeof showChatBubble === "function") {
+        showChatBubble(attacker, tryLine);
+        setTimeout(function () {
+          showChatBubble(foe, stopLine);
+        }, 900);
+      }
+    } else if (Math.random() < 0.5) {
+      // away: the enemy wins, through the one ending the game has
+      const line = "rudinn & hathy fled!!";
+      if (typeof appendChatLine === "function") appendChatLine(attacker, line);
+      if (typeof showChatBubble === "function") showChatBubble(attacker, line);
+      fight.hp[attacker] = 0;
+      if (typeof clearSpectate === "function") clearSpectate();
+      knockOut();
+      return;
+    } else {
+      const line = "...but there is no way out of this one!";
+      if (typeof appendChatLine === "function") appendChatLine(attacker, line);
+      if (typeof showChatBubble === "function") showChatBubble(attacker, line);
+    }
   } else if (def.id === "pirouette") {
     fight.whirl = foe;
   } else if (def.id === "deal") {
@@ -1336,7 +1456,8 @@ function endChallenge(result, mine) {
     def.kind === "spit" ||
     def.kind === "carousel" ||
     def.kind === "blades" ||
-    def.kind === "delusion"
+    def.kind === "delusion" ||
+    def.kind === "duo"
   ) {
     const info =
       challenge.ctrl && challenge.ctrl.report
@@ -1418,6 +1539,7 @@ function netSnapshot(extra) {
     pacifyFor: fight.pacifyFor || null,
     whirl: fight.whirl || null,
     devilDeal: !!fight.devilDeal,
+    fleeBlocked: !!fight.fleeBlocked,
   };
   return Object.assign(snap, extra || {});
 }
@@ -1443,6 +1565,7 @@ function applyNet(message) {
   if (message.pacifyFor !== undefined) fight.pacifyFor = message.pacifyFor;
   if (message.whirl !== undefined) fight.whirl = message.whirl;
   if (message.devilDeal !== undefined) fight.devilDeal = !!message.devilDeal;
+  if (message.fleeBlocked !== undefined) fight.fleeBlocked = !!message.fleeBlocked;
 }
 
 function closeChallenge(settleFor) {
@@ -2630,6 +2753,13 @@ function makeChainmail(stage, api, options) {
   heart.innerHTML = dug ? dugSoulMarkup() : heartMarkup();
   world.appendChild(heart);
 
+  // the graze band, drawn the same way as in every other dodge: the soul's own
+  // picture traced just outside it, lit while something is inside the band
+  const grazeShell = document.createElement("div");
+  grazeShell.className = "sb-graze cm-graze";
+  grazeShell.innerHTML = '<i aria-hidden="true"></i>';
+  world.appendChild(grazeShell);
+
   let bikeImg = null;
   let bikeW = 1;
   let bikeH = 1;
@@ -2638,6 +2768,7 @@ function makeChainmail(stage, api, options) {
   let bikeDir = -1;
   let bikeWait = 0.7;
   let bikeSpin = 0;
+  let bikeVy = 0;
   let hop = 0;
 
   // the jump bike rides the air just over the top wall, never off the screen
@@ -2673,6 +2804,7 @@ function makeChainmail(stage, api, options) {
   let invuln = 0;
   let spadeInvuln = 0;
   let flash = 0;
+  let grazeGlow = 0;
   let bob = 0;
 
   let boxDrag = null;
@@ -2860,6 +2992,19 @@ function makeChainmail(stage, api, options) {
         "deg)";
     });
 
+    const grazeRing = (HEART_R + GRAZE_BAND) * 2;
+    const grazeTall = (grazeRing * 64) / 60;
+    const shade = Math.round(96 + 159 * grazeGlow);
+    grazeShell.style.width = grazeRing + "px";
+    grazeShell.style.height = grazeTall + "px";
+    grazeShell.style.opacity = String(grazeGlow);
+    grazeShell.style.color = "rgb(" + shade + "," + shade + "," + shade + ")";
+    grazeShell.style.transform =
+      "translate(" +
+      (heartX - grazeRing / 2) +
+      "px," +
+      (heartY - grazeTall / 2) +
+      "px)";
   }
 
   function pointOf(event) {
@@ -3106,6 +3251,8 @@ function makeChainmail(stage, api, options) {
       flash = 0.3;
     }
 
+    let grazing = false;
+
     if (bikeImg && !api.isOver()) {
       if (bikeWait > 0) {
         bikeWait -= delta;
@@ -3115,7 +3262,11 @@ function makeChainmail(stage, api, options) {
           bikeX = bikeDir > 0 ? -bikeW * 0.55 : worldW + bikeW * 0.55;
           bikeY = opts.shoot
             ? shootLaneY()
-            : boxY + boxH * (0.3 + Math.random() * 0.4);
+            : boxY + bikeH * 0.18 + Math.random() * (boxH - bikeH * 0.36);
+          // and he will not hold a lane: every pass he leans up or down and
+          // keeps going that way, bouncing off the roof and the floor of the
+          // box, so no height in the arena is safe
+          bikeVy = (Math.random() < 0.5 ? -1 : 1) * clamp(worldH * 0.32, 80, 220);
         }
       } else {
         bikeX += bikeDir * worldW * (opts.shoot ? 0.5 : 1.45) * delta;
@@ -3127,6 +3278,16 @@ function makeChainmail(stage, api, options) {
           bikeY = Math.max(bikeY, bikeH * 0.55);
         } else {
           bikeSpin += delta * 880 * bikeDir;
+          bikeY += bikeVy * delta;
+          const roof = boxY + bikeH * 0.14;
+          const floor = boxY + boxH - bikeH * 0.14;
+          if (bikeY < roof) {
+            bikeY = roof;
+            bikeVy = Math.abs(bikeVy);
+          } else if (bikeY > floor) {
+            bikeY = floor;
+            bikeVy = -Math.abs(bikeVy);
+          }
         }
 
         if (bikeDir > 0 ? bikeX - bikeW * 0.5 > worldW : bikeX + bikeW * 0.5 < 0) {
@@ -3134,19 +3295,18 @@ function makeChainmail(stage, api, options) {
           bikeX = bikeDir > 0 ? worldW + bikeW : -bikeW;
         }
 
-        if (invuln <= 0) {
-          const dx = heartX - bikeX;
-          const dy = heartY - bikeY;
-          if (Math.hypot(dx, dy) < bikeW * 0.26 + HEART_R) {
-            hurt(bikeDamage);
-            invuln = 0.9;
-            flash = 0.35;
-          }
+        // the bike is a hitbox like every other: brushing it without being
+        // hit feeds tp, the same as a grazing bullet or a grazing blade
+        const reach = bikeW * 0.26 + HEART_R;
+        const dist = Math.hypot(heartX - bikeX, heartY - bikeY);
+        if (dist >= reach && dist < reach + GRAZE_BAND) grazing = true;
+        if (invuln <= 0 && dist < reach) {
+          hurt(bikeDamage);
+          invuln = 0.9;
+          flash = 0.35;
         }
       }
     }
-
-    let grazing = false;
 
     if (opts.spades) {
       for (let i = 0; i < spades.length; i += 1) {
@@ -3197,7 +3357,9 @@ function makeChainmail(stage, api, options) {
       }
     }
 
-    if (opts.spades || opts.shoot) grazeTick(delta, grazing);
+    if (opts.spades || opts.shoot || opts.bike) grazeTick(delta, grazing);
+
+    grazeGlow = grazing ? 1 : Math.max(0, grazeGlow - delta * 2.6);
 
     draw();
   }

@@ -28,6 +28,7 @@ const audio = (function () {
     laugh: "assets/laugh.mp3",
     shoot: "assets/shoot.mp3",
     jevil: "assets/themes/jevil.mp3",
+    duo: "assets/themes/duo.mp3",
     spit: "assets/jevil-shot.mp3",
     gacha: "assets/gacha-click.m4a",
     // the room inbetween's own track
@@ -775,7 +776,7 @@ var liveSoul = null;
 
 // how far past the soul's own hurtbox a projectile still counts as a graze:
 // a thin ring, exactly the band the white heart on screen is drawn at
-var GRAZE_BAND = 12;
+var GRAZE_BAND = 18;
 
 function createSoulBox(stage, api, options) {
   const opts = options || {};
@@ -806,12 +807,12 @@ function createSoulBox(stage, api, options) {
   heart.className = "sb-heart" + (dug ? " is-dug" : "");
   heart.innerHTML = dug ? dugSoulMarkup() : heartMarkup();
 
-  // the graze ring: a white heart drawn just outside the soul, so the band
-  // that counts as a graze is exactly the band the player can see
+  // the graze ring: the outline of the very heart sprite the soul is drawn
+  // with, traced just outside it, so the band that counts as a graze is the
+  // band the player can see
   const grazeShell = document.createElement("div");
   grazeShell.className = "sb-graze";
-  grazeShell.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7 4.8 13.8a4.8 4.8 0 0 1 7.2-6.2 4.8 4.8 0 0 1 7.2 6.2z"/></svg>';
+  grazeShell.innerHTML = '<i aria-hidden="true"></i>';
   box.appendChild(grazeShell);
 
   box.appendChild(heart);
@@ -856,7 +857,11 @@ function createSoulBox(stage, api, options) {
   ) {
     capeWrap = document.createElement("div");
     capeWrap.className = "sb-cape";
-    capeWrap.innerHTML = '<img src="assets/king-cape.png" alt="">';
+    // two mirrored halves so the cape sits on the heart's shoulders instead of
+    // hanging off one side of it
+    capeWrap.innerHTML =
+      '<div class="sb-cape-flap"><img src="assets/king-cape.png" alt="">' +
+      '<img class="flip" src="assets/king-cape.png" alt=""></div>';
     box.insertBefore(capeWrap, heart);
   }
 
@@ -878,10 +883,13 @@ function createSoulBox(stage, api, options) {
 
   liveSoul = soul;
 
-  // the shell is the band itself: the soul's radius plus the graze band
+  // the shell is the band itself: the soul's radius plus the graze band. the
+  // heart sprite is 60 by 64, so the shell keeps that shape instead of being
+  // squashed into a square
   const grazeRing = (soul.R + GRAZE_BAND) * 2;
+  const grazeTall = (grazeRing * 64) / 60;
   grazeShell.style.width = grazeRing + "px";
-  grazeShell.style.height = grazeRing + "px";
+  grazeShell.style.height = grazeTall + "px";
 
   // one frame of grazing lights it: it then fades on its own
   soul.grazeShow = function () {
@@ -920,7 +928,7 @@ function createSoulBox(stage, api, options) {
       "translate(" +
       (soul.x - grazeRing / 2) +
       "px," +
-      (soul.y - grazeRing / 2) +
+      (soul.y - grazeTall / 2) +
       "px)";
     if (capeWrap) {
       // it vanishes the moment the last point of guard is spent
@@ -3136,4 +3144,482 @@ function makeDelusion(stage, api) {
       soul.box.style.transform = "";
     },
   };
+}
+
+/* ============================================================
+   the king's duo: rudinn & hathy
+   sider, downsider, rudinn's hurt, hathy's love, and both at once
+   ============================================================ */
+
+// the soul's centre, in stage coordinates
+function duoHeart(area, soul) {
+  const box = area();
+  return { box: box, x: box.left + soul.x, y: box.top + soul.y };
+}
+
+// none of these sprites are rectangles: an inset ellipse keeps their
+// transparent corners out of the hurtbox and out of the graze ring
+function duoInside(px, py, cx, cy, rx, ry) {
+  const dx = (px - cx) / Math.max(0.001, rx);
+  const dy = (py - cy) / Math.max(0.001, ry);
+  return dx * dx + dy * dy <= 1;
+}
+
+function duoEl(className, src, w, h) {
+  const el = document.createElement("img");
+  el.className = className;
+  el.src = src;
+  el.alt = "";
+  el.draggable = false;
+  if (w) el.style.width = w + "px";
+  if (h) el.style.height = h + "px";
+  return el;
+}
+
+function duoPlace(el, x, y, w, h, extra) {
+  el.style.transform =
+    "translate(" +
+    (x - w / 2) +
+    "px," +
+    (y - h / 2) +
+    "px)" +
+    (extra || "");
+}
+
+// rudinn sider (8 tp) and rudinn downsider (14 tp): four shots a wave, in from
+// just outside the box, a beat of stillness, then straight across until they
+// are out the far side
+function duoShots(stage, api, opts) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
+  const area = arenaMeter(stage, soul.box, function (rect, outer) {
+    return {
+      left: rect.left - outer.left,
+      top: rect.top - outer.top,
+      w: rect.width,
+      h: rect.height,
+    };
+  });
+
+  const DAMAGE = opts.damage;
+  const FADE = 0.12;
+  const HOLD = 0.3;
+  const shots = [];
+  let cd = 0.4;
+  let invuln = 0;
+  let hits = 0;
+  let damage = 0;
+
+  function spawnWave() {
+    const box = area();
+    const wide = clamp(box.w * 0.18, 30, 66);
+    const narrow = wide * 0.573;
+    const speed = clamp(box.w * 1.5, 520, 1100);
+
+    // four shots from every side of the box, and each side shuffles its own
+    // lanes so the rows never settle into one pattern
+    const LANES = [0.16, 0.38, 0.62, 0.84];
+    const walls = opts.floor ? ["left", "right", "bottom"] : ["left", "right"];
+
+    walls.forEach(function (wall) {
+      const lanes = LANES.slice();
+      for (let i = lanes.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const swap = lanes[i];
+        lanes[i] = lanes[j];
+        lanes[j] = swap;
+      }
+
+      lanes.forEach(function (lane) {
+        const up = wall === "bottom";
+        const w = up ? narrow : wide;
+        const h = up ? wide : narrow;
+
+        let x = 0;
+        let y = 0;
+        let vx = 0;
+        let vy = 0;
+        if (wall === "left") {
+          x = box.left - w * 0.9;
+          y = box.top + box.h * lane;
+          vx = speed;
+        } else if (wall === "right") {
+          x = box.left + box.w + w * 0.9;
+          y = box.top + box.h * lane;
+          vx = -speed;
+        } else {
+          x = box.left + box.w * lane;
+          y = box.top + box.h + h * 0.9;
+          vy = -speed;
+        }
+
+        const el = duoEl(
+          "duo-shot",
+          up ? "assets/duo/downsider.png" : "assets/duo/sider.png",
+          w,
+          h
+        );
+        el.style.opacity = "0";
+        stage.appendChild(el);
+        shots.push({
+          el: el,
+          w: w,
+          h: h,
+          x: x,
+          y: y,
+          vx: vx,
+          vy: vy,
+          t: 0,
+          flying: false,
+        });
+      });
+    });
+  }
+
+  function tick(delta) {
+    soul.tick(delta);
+    invuln = Math.max(0, invuln - delta);
+
+    cd -= delta;
+    if (cd <= 0) {
+      spawnWave();
+      cd = opts.every;
+    }
+
+    const heart = duoHeart(area, soul);
+    let near = false;
+
+    for (let i = shots.length - 1; i >= 0; i -= 1) {
+      const shot = shots[i];
+      shot.t += delta;
+
+      if (shot.t < FADE) {
+        shot.el.style.opacity = String(shot.t / FADE);
+      } else {
+        shot.el.style.opacity = "1";
+        if (!shot.flying && shot.t >= FADE + HOLD) shot.flying = true;
+      }
+
+      if (shot.flying) {
+        shot.x += shot.vx * delta;
+        shot.y += shot.vy * delta;
+      }
+
+      // downsider warps along the way it travels, and the hurtbox stays a
+      // little inside the stretched art so it never feels unfair
+      let sx = 1;
+      let sy = 1;
+      if (opts.stretch && shot.flying) {
+        const run = Math.min(1, (shot.t - FADE - HOLD) / 0.55);
+        const warp = 1 + 0.5 * run * run * (3 - 2 * run);
+        if (shot.vx) sx = warp;
+        else sy = warp;
+      }
+
+      duoPlace(
+        shot.el,
+        shot.x,
+        shot.y,
+        shot.w,
+        shot.h,
+        sx !== 1 || sy !== 1 ? " scale(" + sx + "," + sy + ")" : ""
+      );
+
+      const rx = shot.w * sx * 0.4 + soul.R;
+      const ry = shot.h * sy * 0.38 + soul.R;
+      const inHit = duoInside(heart.x, heart.y, shot.x, shot.y, rx, ry);
+      const inNear = duoInside(
+        heart.x,
+        heart.y,
+        shot.x,
+        shot.y,
+        rx + GRAZE_BAND,
+        ry + GRAZE_BAND
+      );
+      if (inNear && !inHit) near = true;
+
+      if (inHit && invuln <= 0) {
+        const dealt = soul.hurt(DAMAGE);
+        invuln = 0.6;
+        if (dealt > 0) {
+          hits += 1;
+          damage += dealt;
+          addTp(api.attacker, dealt);
+        }
+      }
+
+      if (
+        shot.x < -240 ||
+        shot.y < -240 ||
+        shot.x > stage.clientWidth + 240 ||
+        shot.y > stage.clientHeight + 240
+      ) {
+        shot.el.remove();
+        shots.splice(i, 1);
+      }
+    }
+
+    grazeFeed(delta, near);
+    soul.draw();
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+    destroy: function () {
+      shots.forEach(function (shot) {
+        shot.el.remove();
+      });
+    },
+  };
+}
+
+function makeDuoSider(stage, api) {
+  return duoShots(stage, api, {
+    damage: 2,
+    every: 1.25,
+    floor: false,
+    stretch: false,
+  });
+}
+
+function makeDuoDownsider(stage, api) {
+  return duoShots(stage, api, {
+    damage: 2,
+    every: 1.15,
+    floor: true,
+    stretch: true,
+  });
+}
+
+// rudinn's hurt (18 tp): one heavy heart on a circle around the middle of the
+// box, going nowhere but round and round
+function duoOrbitHazard(stage, soul, area) {
+  const first = area();
+  const size = clamp(Math.min(first.w, first.h) * 0.26, 36, 78);
+  const el = duoEl("duo-hurt", "assets/duo/hurt.png", size, size);
+  stage.appendChild(el);
+
+  let angle = -Math.PI / 2;
+  const turn = (Math.PI * 2) / 3.4;
+
+  return {
+    damage: 4,
+    every: 0.9,
+    cd: 0,
+    tick: function (delta) {
+      const box = area();
+      angle += turn * delta;
+      const reach = Math.max(10, Math.min(box.w, box.h) * 0.5 - size * 0.58);
+      const x = box.left + box.w / 2 + Math.cos(angle) * reach;
+      const y = box.top + box.h / 2 + Math.sin(angle) * reach;
+      duoPlace(el, x, y, size, size);
+      return { x: x, y: y, rx: size * 0.36, ry: size * 0.32 };
+    },
+    destroy: function () {
+      el.remove();
+    },
+  };
+}
+
+// hathy's love (3 tp): spin in place, turn to a direction that is picked at
+// random, hold that facing for half a second, then throw itself that way.
+// three ambushes, and it stays where the last one landed
+function duoLoveHazard(stage, soul, area) {
+  const first = area();
+  const size = clamp(Math.min(first.w, first.h) * 0.24, 34, 66);
+  const el = duoEl("duo-love", "assets/duo/love.png", size, size);
+  stage.appendChild(el);
+
+  const start = area();
+  const spot = {
+    x: start.left + start.w / 2,
+    y: start.top + start.h / 2,
+    deg: 0,
+  };
+
+  const DIRS = [
+    [1, 0],
+    [0.7, 0.7],
+    [0, 1],
+    [-0.7, 0.7],
+    [-1, 0],
+    [-0.7, -0.7],
+    [0, -1],
+    [0.7, -0.7],
+  ];
+
+  let mode = "spin";
+  let t = 0;
+  let ambushes = 0;
+  let lastDir = -1;
+  let target = { x: spot.x, y: spot.y };
+  let aimDeg = 0;
+
+  const SPIN = 0.9;
+  const AIM = 0.5;
+  const DASH = 1500;
+
+  function pick() {
+    let index = Math.floor(Math.random() * DIRS.length);
+    // never the same way twice in a row: each ambush has to read as its own
+    if (index === lastDir) index = (index + 1) % DIRS.length;
+    lastDir = index;
+
+    const dir = DIRS[index];
+    aimDeg = (Math.atan2(dir[1], dir[0]) * 180) / Math.PI;
+
+    const box = area();
+    const margin = size * 0.5 + 2;
+    const run = Math.min(box.w, box.h) * 0.42;
+    target = {
+      x: clamp(spot.x + dir[0] * run, box.left + margin, box.left + box.w - margin),
+      y: clamp(spot.y + dir[1] * run, box.top + margin, box.top + box.h - margin),
+    };
+  }
+
+  return {
+    damage: 2,
+    every: 0.75,
+    cd: 0,
+    tick: function (delta) {
+      t += delta;
+
+      if (mode === "spin") {
+        spot.deg += 620 * delta;
+        if (ambushes < 3 && t >= SPIN) {
+          pick();
+          mode = "aim";
+          t = 0;
+        }
+      } else if (mode === "aim") {
+        spot.deg = aimDeg;
+        if (t >= AIM) {
+          mode = "dash";
+          t = 0;
+        }
+      } else if (mode === "dash") {
+        const dx = target.x - spot.x;
+        const dy = target.y - spot.y;
+        const gap = Math.hypot(dx, dy);
+        const step = DASH * delta;
+        if (gap <= step || gap < 0.5) {
+          spot.x = target.x;
+          spot.y = target.y;
+          ambushes += 1;
+          mode = "rest";
+          t = 0;
+        } else {
+          spot.x += (dx / gap) * step;
+          spot.y += (dy / gap) * step;
+        }
+      } else if (t >= 0.28 && ambushes < 3) {
+        mode = "spin";
+        t = 0;
+      }
+
+      duoPlace(el, spot.x, spot.y, size, size, " rotate(" + spot.deg + "deg)");
+      return { x: spot.x, y: spot.y, rx: size * 0.32, ry: size * 0.32 };
+    },
+    destroy: function () {
+      el.remove();
+    },
+  };
+}
+
+// the shared shell for the attacks that are pure hazards: each hazard moves on
+// its own clock and counts its own damage
+function duoHazardScene(stage, api, build) {
+  stage.classList.add("ch-soul");
+  const soul = createSoulBox(stage, api);
+  const area = arenaMeter(stage, soul.box, function (rect, outer) {
+    return {
+      left: rect.left - outer.left,
+      top: rect.top - outer.top,
+      w: rect.width,
+      h: rect.height,
+    };
+  });
+
+  const hazards = build(area, soul);
+  let hits = 0;
+  let damage = 0;
+
+  function tick(delta) {
+    soul.tick(delta);
+    const heart = duoHeart(area, soul);
+    let near = false;
+
+    hazards.forEach(function (hazard) {
+      hazard.cd = Math.max(0, hazard.cd - delta);
+      const at = hazard.tick(delta);
+      const rx = at.rx + soul.R;
+      const ry = at.ry + soul.R;
+      const inHit = duoInside(heart.x, heart.y, at.x, at.y, rx, ry);
+      if (!inHit) {
+        const inNear = duoInside(
+          heart.x,
+          heart.y,
+          at.x,
+          at.y,
+          rx + GRAZE_BAND,
+          ry + GRAZE_BAND
+        );
+        if (inNear) near = true;
+      } else if (hazard.cd <= 0) {
+        // one hit per pass: a heart sitting in the circle cannot be farmed
+        const dealt = soul.hurt(hazard.damage);
+        hazard.cd = hazard.every;
+        if (dealt > 0) {
+          hits += 1;
+          damage += dealt;
+          addTp(api.attacker, dealt);
+        }
+      }
+    });
+
+    grazeFeed(delta, near);
+    soul.draw();
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+    destroy: function () {
+      hazards.forEach(function (hazard) {
+        if (hazard.destroy) hazard.destroy();
+      });
+    },
+  };
+}
+
+function makeDuoHurt(stage, api) {
+  return duoHazardScene(stage, api, function (area, soul) {
+    return [duoOrbitHazard(stage, soul, area)];
+  });
+}
+
+function makeDuoLove(stage, api) {
+  return duoHazardScene(stage, api, function (area, soul) {
+    return [duoLoveHazard(stage, soul, area)];
+  });
+}
+
+// combined (20 tp): the circle and the ambushes run at the same time, each with
+// its own movement and its own collisions
+function makeDuoCombined(stage, api) {
+  return duoHazardScene(stage, api, function (area, soul) {
+    return [duoOrbitHazard(stage, soul, area), duoLoveHazard(stage, soul, area)];
+  });
+}
+
+// an act is a card being played, not a minigame: this only exists so the test
+// room has something to open
+function makeDuoAct(stage, api) {
+  api.end({});
+  return {};
 }

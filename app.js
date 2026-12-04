@@ -9,6 +9,14 @@ const CHARACTERS = [
   },
   { id: "queen", name: "queen", src: "assets/queen.jpg" },
   { id: "jevil", name: "jevil", src: "assets/jevil.jpg", theme: "jevil" },
+  // rudinn and hathy fight as one: one card, one soundtrack, both of them on it
+  {
+    id: "duo",
+    name: "the king's duo",
+    src: "assets/duo/icon-square.png",
+    theme: "duo",
+    sprite: true,
+  },
 ];
 
 const screens = {
@@ -26,6 +34,7 @@ const screens = {
   room: document.getElementById("screen-room"),
   select: document.getElementById("screen-select"),
   ready: document.getElementById("screen-ready"),
+  intro: document.getElementById("screen-intro"),
   fight: document.getElementById("screen-fight"),
   challenge: document.getElementById("screen-challenge"),
   win: document.getElementById("screen-win"),
@@ -45,11 +54,18 @@ const state = {
   spectate: null,
   advancing: false,
   roomTrip: false,
+  introPlaying: false,
+  introLock: false,
 };
+
+// the one intro that may be running; every new battle goes through it again
+var introRun = null;
 
 /* ---------- screens ---------- */
 
 function go(name) {
+  // walking anywhere but into the fight abandons the intro still playing
+  if (introRun && name !== "intro" && name !== "fight") cancelBattleIntro();
   const current = document.querySelector(".screen.is-on");
   const next = screens[name];
   if (!next || next === current) return;
@@ -468,6 +484,8 @@ function enter(name) {
   if (name === "ready") {
     renderReady();
     renderThemeVote();
+    // the versus sting is fetched and decoded before anyone can press begin
+    introAudio();
   }
   if (name === "fight") renderFight();
   if (name === "grooms") paintGrooms();
@@ -1459,7 +1477,7 @@ function themeName(id) {
 
 // the fight uses the players' own soundtracks: one vote, both votes side by
 // side, or "both" meaning each fighter's own theme — never a random third one
-const THEME_IDS = ["rouxls", "king", "lancer", "queen", "jevil"];
+const THEME_IDS = ["rouxls", "king", "lancer", "queen", "jevil", "duo"];
 
 function ownTheme(player) {
   const id = state.picks[player];
@@ -1931,6 +1949,248 @@ function startRematch() {
   state.spectate = null;
   go("select");
 }
+
+/* ---------- battle intro ---------- */
+
+// every battle opens on the versus screen. the sting is short, so both halves
+// are moved from the audio element's own clock: they leave the edges the frame
+// the track starts and land the frame it ends, whatever its encoded length is.
+const INTRO_VOLUME = 0.8;
+const INTRO_FADE_OUT = 0.15;
+const INTRO_HOLD_MS = 2000;
+const INTRO_CROSSFADE_MS = 450;
+
+// the versus sting is files.catbox.moe/hp8l19.mp3, bundled as assets/intro.mp3
+// so the preview and the deploy play the same bytes. it is warmed while the
+// match-ready screen is up, so the slide never waits on a network read: the
+// panels leave the edges with the first sample
+var introAudioEl = null;
+
+function introAudio() {
+  if (!introAudioEl) {
+    introAudioEl = new Audio();
+    introAudioEl.preload = "auto";
+    introAudioEl.src = "assets/intro.mp3";
+  }
+  return introAudioEl;
+}
+
+function startFight(theme) {
+  // one intro per battle: a repeated start request while it runs is the same one
+  if (introRun) return;
+  playBattleIntro(theme);
+}
+
+function introCharacter(side) {
+  return (
+    CHARACTERS.filter(function (c) {
+      return c.id === state.picks[side];
+    })[0] || null
+  );
+}
+
+function paintIntroSide(side, character) {
+  const card = document.getElementById("intro-card-" + side);
+  const icon = document.getElementById("intro-icon-" + side);
+  const name = document.getElementById("intro-name-" + side);
+  if (card) card.classList.toggle("is-duo", !!character.sprite);
+  if (icon) {
+    icon.src = character.src;
+    icon.alt = character.name;
+    icon.classList.toggle("is-sprite", !!character.sprite);
+  }
+  if (name) name.textContent = character.name;
+}
+
+function playBattleIntro(theme) {
+  const p1 = introCharacter("p1");
+  const p2 = introCharacter("p2");
+  // a stray start with no picks has nothing to introduce: go straight in
+  if (!p1 || !p2 || !screens.intro) {
+    startBattleNow(theme);
+    return;
+  }
+
+  const screen = screens.intro;
+  const top = document.getElementById("intro-top");
+  const bottom = document.getElementById("intro-bottom");
+
+  paintIntroSide("p1", p1);
+  paintIntroSide("p2", p2);
+
+  // off the right edge and off the left edge until the sting actually starts
+  top.style.transform = "translate3d(100%,0,0)";
+  bottom.style.transform = "translate3d(-100%,0,0)";
+
+  state.introPlaying = true;
+  state.introLock = true;
+
+  // the stall track dies with the screen change; the sting is the only sound
+  screen.classList.add("instant");
+  go("intro");
+  requestAnimationFrame(function () {
+    screen.classList.remove("instant");
+  });
+
+  const el = introAudio();
+  try {
+    el.pause();
+  } catch (error) {
+    /* nothing was playing */
+  }
+  el.currentTime = 0;
+  el.volume = INTRO_VOLUME;
+
+  const run = {
+    el: el,
+    theme: theme,
+    top: top,
+    bottom: bottom,
+    raf: 0,
+    timer: 0,
+    cancelled: false,
+    done: false,
+  };
+  introRun = run;
+
+  let audioOk = true;
+  let duration = 0;
+  const startedAt = performance.now();
+
+  function line() {
+    const d = duration || (isFinite(el.duration) && el.duration) || 1;
+    const t = audioOk ? el.currentTime : (performance.now() - startedAt) / 1000;
+    return { d: d, t: Math.max(0, t) };
+  }
+
+  function frame() {
+    if (run.cancelled) return;
+    const at = line();
+    const p = Math.min(1, at.t / at.d);
+    const eased = 1 - Math.pow(1 - p, 3);
+    top.style.transform = "translate3d(" + 100 * (1 - eased) + "%,0,0)";
+    bottom.style.transform = "translate3d(" + -100 * (1 - eased) + "%,0,0)";
+
+    if (audioOk) {
+      // a quick fade on the tail so the sting never ends on a cut
+      el.volume =
+        Math.max(0, Math.min(1, (at.d - at.t) / INTRO_FADE_OUT)) * INTRO_VOLUME;
+    }
+
+    if (p >= 1) {
+      finishBattleIntro(run);
+      return;
+    }
+    run.raf = requestAnimationFrame(frame);
+  }
+
+  // properties, not listeners: the element is reused by every battle and old
+  // callbacks must not pile up on it
+  el.onloadedmetadata = function () {
+    if (isFinite(el.duration) && el.duration > 0) duration = el.duration;
+  };
+  el.onended = function () {
+    finishBattleIntro(run);
+  };
+  el.onerror = function () {
+    audioOk = false;
+  };
+
+  const played = el.play();
+  if (played && played.catch) {
+    // no sound is allowed here: the same timeline still plays out silently
+    played.catch(function () {
+      audioOk = false;
+    });
+  }
+
+  run.raf = requestAnimationFrame(frame);
+}
+
+function finishBattleIntro(run) {
+  if (!run || run.done || run.cancelled) return;
+  run.done = true;
+  cancelAnimationFrame(run.raf);
+  try {
+    run.el.pause();
+  } catch (error) {
+    /* nothing left to stop */
+  }
+  run.el.volume = 0;
+  // the halves are at rest and nothing moves for the hold
+  run.top.style.transform = "translate3d(0,0,0)";
+  run.bottom.style.transform = "translate3d(0,0,0)";
+  run.timer = setTimeout(function () {
+    leaveBattleIntro(run);
+  }, INTRO_HOLD_MS);
+}
+
+function leaveBattleIntro(run) {
+  if (introRun !== run || run.cancelled) return;
+  introRun = null;
+  state.introPlaying = false;
+  // the battle track comes up from silence as the intro fades away, so the two
+  // never share a note
+  if (audio.fadeMusic) audio.fadeMusic(0, 0);
+  startBattleNow(run.theme);
+  if (audio.fadeMusic) audio.fadeMusic(0.45, 900);
+  setTimeout(function () {
+    state.introLock = false;
+  }, INTRO_CROSSFADE_MS + 30);
+}
+
+function cancelBattleIntro() {
+  if (!introRun) return;
+  const run = introRun;
+  introRun = null;
+  run.cancelled = true;
+  cancelAnimationFrame(run.raf);
+  clearTimeout(run.timer);
+  try {
+    run.el.pause();
+  } catch (error) {
+    /* already gone */
+  }
+  state.introPlaying = false;
+  state.introLock = false;
+}
+
+/* ---------- device note ---------- */
+
+// the game is made for a phone held upright. desktop and landscape are left
+// alone and still play; one line under everything just says they are scrapped,
+// so nobody thinks this was built for them. it never takes a tap.
+const noteEl = document.getElementById("device-note");
+
+function phoneShape() {
+  const touch = navigator.maxTouchPoints > 0 || "ontouchstart" in window;
+  const agent = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(
+    navigator.userAgent || ""
+  );
+  const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  return (coarse || agent) && (touch || agent);
+}
+
+function updateDeviceNote() {
+  if (!noteEl) return;
+  const portrait = window.innerHeight >= window.innerWidth;
+  const phone = phoneShape();
+  const unsupported = !portrait || !phone;
+  noteEl.hidden = !unsupported;
+  if (!unsupported) return;
+  if (!portrait && !phone) {
+    noteEl.textContent =
+      "desktop and landscape are scrapped — this is a phone game in portrait.";
+  } else if (!portrait) {
+    noteEl.textContent = "landscape is scrapped — turn your phone upright.";
+  } else {
+    noteEl.textContent = "desktop is scrapped — this is a phone game in portrait.";
+  }
+}
+
+window.addEventListener("resize", updateDeviceNote);
+window.addEventListener("orientationchange", updateDeviceNote);
+updateDeviceNote();
 
 function act(action) {
   if (action === "create") {

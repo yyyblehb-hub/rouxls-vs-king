@@ -54,6 +54,108 @@ body {
   z-index: 3;
 }
 
+/* ---------- device note: desktop and landscape are scrapped ---------- */
+
+/* not a gate: the game still runs anywhere, this only says what it was made
+   for. it never takes a tap, so it cannot get in the way of a match */
+.device-note {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+  margin: 0;
+  padding: 5px 12px calc(5px + env(safe-area-inset-bottom));
+  background: #000000;
+  border-top: 1px solid var(--edge);
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.device-note[hidden] {
+  display: none;
+}
+
+/* ---------- battle intro: the versus screen ---------- */
+
+/* the two halves ride the intro sting's clock, so the only timing here is the
+   fade the transition uses; the slide itself is written every frame in app.js */
+#screen-intro {
+  padding: 0;
+  overflow: hidden;
+}
+
+#screen-intro.instant {
+  transition: none;
+}
+
+/* each half is the character's own screen: the art fills it edge to edge and
+   only a strip at the inner edge is kept for the name */
+/* each half is the character's own screen: art stretched over the half and a
+   name bar along the edge that faces the other half */
+.intro-half {
+  position: relative;
+  flex: 1 1 50%;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  background: #05040a;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.intro-top {
+  border-bottom: 3px solid var(--edge);
+}
+
+.intro-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.intro-icon {
+  flex: 1 1 0;
+  width: 94%;
+  margin: 3% auto;
+  min-height: 0;
+  object-fit: cover;
+  object-position: center;
+  background: #05040a;
+  image-rendering: pixelated;
+}
+
+/* the name bar stretches the full half, no p1/p2 label */
+.intro-meta {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  width: 100%;
+  padding: clamp(7px, 1.4vmin, 12px) 16px;
+  background: #05040a;
+  white-space: nowrap;
+}
+
+/* p2's bar sits at the top of its half so both names meet at the divider */
+.intro-bottom .intro-meta {
+  order: -1;
+}
+
+.intro-name {
+  font-size: clamp(22px, 6.6vmin, 34px);
+  line-height: 1.05;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 /* ---------- boot ---------- */
 
 .boot {
@@ -1852,7 +1954,12 @@ body {
   top: 0;
   width: 30px;
   height: 30px;
+  z-index: 2;
   pointer-events: none;
+}
+
+.cm-graze {
+  z-index: 1;
 }
 
 .cm-heart svg,
@@ -2171,6 +2278,37 @@ body {
   z-index: 3;
 }
 
+/* ---------- the king's duo: sider lanes, the circling heart, hathy's love ---------- */
+
+.duo-shot,
+.duo-hurt,
+.duo-love {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.duo-shot {
+  z-index: 3;
+}
+
+.duo-hurt,
+.duo-love {
+  z-index: 4;
+}
+
+/* the duo icon is two characters on one wide card: show all of it, never crop
+   one of them off the edge */
+.rchar img.char-sprite,
+.fsprite img.char-sprite,
+.picon img.char-sprite {
+  object-fit: contain;
+}
+
 /* ---------- jevil: carousel and the blade ring ---------- */
 
 .car-item {
@@ -2401,18 +2539,24 @@ body {
   will-change: transform, opacity;
 }
 
-.sb-graze svg {
+/* the shell is the soul sprite itself, traced: the picture is used twice as a
+   mask and the inner copy is knocked out of the outer one, which leaves only
+   its outline, filled with whatever colour the fade sets */
+.sb-graze i {
   display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
-}
-
-.sb-graze path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
+  background: currentColor;
+  -webkit-mask-image: url(assets/soul.png), url(assets/soul.png);
+  -webkit-mask-size: 100% 100%, 90% 90%;
+  -webkit-mask-position: center, center;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  -webkit-mask-composite: xor;
+  mask-image: url(assets/soul.png), url(assets/soul.png);
+  mask-size: 100% 100%, 90% 90%;
+  mask-position: center, center;
+  mask-repeat: no-repeat, no-repeat;
+  mask-composite: exclude;
 }
 
 .sb-heart {
@@ -2469,15 +2613,44 @@ body {
   transition: opacity 0.15s ease;
 }
 
+.sb-cape-flap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  animation: cape-flutter 2.6s ease-in-out infinite alternate;
+}
+
+/* heart-sized: the soul wears it, so it reads at 26px next to the sprite.
+   the art hangs the collar at the bottom, so it is flipped upright, and it is
+   dropped low enough that the heart sits in front of the mantle instead of
+   wearing it like a hood */
 .sb-cape img {
   position: absolute;
-  left: -62px;
-  top: -74px;
-  width: 124px;
-  height: 124px;
+  left: -33px;
+  top: -16px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
   image-rendering: pixelated;
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+  transform: scaleY(-1);
+}
+
+/* left half is the right one mirrored, meeting behind the heart's middle */
+.sb-cape img.flip {
+  left: -31px;
+  transform: scale(-1, -1);
+}
+
+@keyframes cape-flutter {
+  from {
+    transform: rotate(-2deg) translateY(0);
+  }
+  to {
+    transform: rotate(2deg) translateY(-1px);
+  }
 }
 
 .sb-shield {

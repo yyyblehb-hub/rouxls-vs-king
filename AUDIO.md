@@ -11,7 +11,7 @@ No music ships in the site bundle. `souls.js` holds `AUDIO_HOSTS`, an ordered li
 
 Playback starts on the first host and falls through to the next one if a file is missing. When a host fills up, add the new one to the bottom of `AUDIO_HOSTS` and upload the same paths there; nothing else changes.
 
-To add a track: put the file in the repo under `assets/` (the `pocket-audio` workflow shows the fetch-and-commit pattern), confirm it answers on both hosts, then reference its repo path in `souls.js`. Only tiny one-shot sound effects (`vanish.mp3`) stay inside the bundle.
+To add a track: put the file in the repo under `assets/` (the `pocket-audio` workflow shows the fetch-and-commit pattern), confirm it answers on both hosts, then reference its repo path in `souls.js`. Only tiny one-shot sound effects (`vanish.mp3`, the `intro.mp3` versus sting) stay inside the bundle: the intro's slide is read off that file's own clock, so it must already be decoded when the match begins.
 
 ## Bitrate and deploy budget
 

@@ -11,6 +11,8 @@
 </head>
 <body>
 
+  <p class="device-note" id="device-note" hidden></p>
+
   <p class="net-banner" id="net-banner" hidden></p>
 
   <button id="screen-boot" class="screen boot is-on" type="button" aria-label="click to start">
@@ -201,6 +203,7 @@
         <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img data-src="assets/lancer.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="queen" aria-label="queen theme"><img data-src="assets/queen.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="jevil" aria-label="jevil theme"><img data-src="assets/jevil.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="duo" aria-label="the king's duo theme"><img data-src="assets/duo/icon.webp" alt=""></button>
         <button class="vopt both" type="button" data-theme="both">both</button>
       </div>
       <div class="vote-row" data-player="p2">
@@ -210,6 +213,7 @@
         <button class="vopt" type="button" data-theme="lancer" aria-label="lancer theme"><img data-src="assets/lancer.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="queen" aria-label="queen theme"><img data-src="assets/queen.jpg" alt=""></button>
         <button class="vopt" type="button" data-theme="jevil" aria-label="jevil theme"><img data-src="assets/jevil.jpg" alt=""></button>
+        <button class="vopt" type="button" data-theme="duo" aria-label="the king's duo theme"><img data-src="assets/duo/icon.webp" alt=""></button>
         <button class="vopt both" type="button" data-theme="both">both</button>
       </div>
       <p class="vote-now" id="vote-now">theme: no votes — both themes</p>
@@ -218,6 +222,25 @@
     <div class="box options wide">
       <button class="opt sel" type="button" data-action="fight">begin fight</button>
       <button class="opt" type="button" data-action="menu">back to menu</button>
+    </div>
+  </section>
+
+  <section id="screen-intro" class="screen intro" aria-label="battle intro">
+    <div class="intro-half intro-top" id="intro-top">
+      <div class="intro-card" id="intro-card-p1">
+        <img class="intro-icon" id="intro-icon-p1" alt="">
+        <div class="intro-meta">
+          <span class="intro-name" id="intro-name-p1">&mdash;</span>
+        </div>
+      </div>
+    </div>
+    <div class="intro-half intro-bottom" id="intro-bottom">
+      <div class="intro-card" id="intro-card-p2">
+        <img class="intro-icon" id="intro-icon-p2" alt="">
+        <div class="intro-meta">
+          <span class="intro-name" id="intro-name-p2">&mdash;</span>
+        </div>
+      </div>
     </div>
   </section>
 
