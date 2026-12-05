@@ -26,17 +26,18 @@
     <div class="stage">
       <video id="shop-video" class="shop-video" src="assets/shop.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" aria-hidden="true" tabindex="-1"></video>
       <img id="shop-image" class="shop-art is-hidden" data-src="assets/shop2.webp" alt="" aria-hidden="true" draggable="false">
+      <video id="spam-video" class="shop-video shop-spam-video is-hidden" src="assets/spamton/shop.mp4" playsinline webkit-playsinline muted loop preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" aria-hidden="true" tabindex="-1"></video>
     </div>
     <div class="boxes menu-boxes menu-bottom">
       <div class="menu-choices">
         <button class="opt menu-choice sel" type="button" data-action="create">create lobby</button>
         <div class="menu-join">
           <input id="room-code-input" class="room-input menu-code" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="room code to join">
+          <button class="opt menu-choice menu-deal" id="menu-deal" type="button" data-action="deal" hidden>OUR DEAL</button>
           <button class="opt menu-choice" type="button" data-action="characters">characters</button>
           <button class="opt menu-choice menu-mail" type="button" data-action="mail">announcements<span class="ann-badge" id="ann-badge" hidden>!</span></button>
           <button class="opt menu-choice" type="button" data-action="achievements">achievements</button>
         </div>
-        <button class="opt menu-choice" type="button" data-action="gacha">gacha rooms</button>
         <button class="opt menu-choice fan-open" type="button" data-action="fan" hidden>fan requests</button>
       </div>
     </div>
@@ -85,25 +86,6 @@
       <button class="opt req-send" type="submit">send the request</button>
     </form>
     <button class="opt back" id="req-back" type="button">back</button>
-  </section>
-
-  <section id="screen-grooms" class="screen board grooms" aria-label="gacha rooms">
-    <h1 class="title">gacha rooms</h1>
-    <div class="groom-list" id="groom-list">
-      <button class="opt groom" type="button" data-action="room-sound" data-room="sound">
-        <span class="groom-name">soundcheck</span>
-        <span class="groom-note">every track and every sound</span>
-      </button>
-    </div>
-    <p class="groom-now" id="groom-now"></p>
-    <button class="opt back" type="button" data-action="menu">back to menu</button>
-  </section>
-
-  <section id="screen-sound" class="screen board sound" aria-label="soundcheck">
-    <h1 class="title">soundcheck</h1>
-    <p class="sound-hint">tap a track to hear it · tap it again to stop</p>
-    <ul class="sound-list" id="sound-list"></ul>
-    <button class="opt back" type="button" data-action="gacha-rooms">back to rooms</button>
   </section>
 
   <section id="screen-room" class="screen room" aria-label="the room inbetween">

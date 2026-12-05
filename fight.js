@@ -391,6 +391,80 @@ const FIGHT_ATTACKS = {
       make: makeDuoCombined,
     },
   ],
+  spamton: [
+    // every attack opens on the same four seconds of him talking, then his
+    // own four frames, then whatever the attack actually is. the little cost
+    // chips pick how hard the dodge runs.
+    {
+      id: "enlarge",
+      name: "enlarge yourself",
+      cost: 14,
+      desc: "4s talk · 15 objects · the box bends in",
+      duration: 14,
+      kind: "spamton",
+      tiers: [
+        { level: 1, cost: 8, label: "easy" },
+        { level: 2, cost: 14, label: "normal" },
+        { level: 3, cost: 22, label: "hard" },
+      ],
+      make: makeSpamtonEnlarge,
+    },
+    {
+      id: "minitons",
+      name: "minitons",
+      cost: 18,
+      desc: "4s talk · a dozen minitons · floor and ceiling",
+      duration: 16,
+      kind: "spamton",
+      tiers: [
+        { level: 1, cost: 10, label: "easy" },
+        { level: 2, cost: 18, label: "normal" },
+        { level: 3, cost: 26, label: "hard" },
+      ],
+      make: makeSpamtonMinitons,
+    },
+    {
+      id: "words",
+      name: "spamton's words",
+      cost: 15,
+      desc: "4s talk · shaking words cut across",
+      duration: 15,
+      kind: "spamton",
+      tiers: [
+        { level: 1, cost: 9, label: "easy" },
+        { level: 2, cost: 15, label: "normal" },
+        { level: 3, cost: 24, label: "hard" },
+      ],
+      make: makeSpamtonWords,
+    },
+    {
+      id: "spamdeal",
+      name: "DEAL",
+      cost: 4,
+      desc: "act · both of you hit harder",
+      duration: 3,
+      act: true,
+      make: makeSpamAct,
+    },
+    {
+      id: "healdeal",
+      name: "HealDeal",
+      cost: 3,
+      desc: "act · +0.5 hp · 10% mercy",
+      duration: 3,
+      act: true,
+      make: makeSpamAct,
+    },
+    {
+      id: "hyperlink",
+      name: "[[Hyperlink blocked]]",
+      cost: 0,
+      desc: "act · it does nothing. probably.",
+      duration: 3,
+      act: true,
+      make: makeSpamAct,
+    },
+  ],
 };
 
 const THROW_DEF = {
@@ -893,6 +967,22 @@ function renderFight() {
     button.appendChild(name);
     button.appendChild(cost);
     button.appendChild(desc);
+    if (def.tiers) {
+      const pick = document.createElement("span");
+      pick.className = "tp-tiers";
+      def.tiers.forEach(function (option) {
+        const chip = document.createElement("span");
+        chip.className = "tp-tier";
+        chip.textContent = option.cost;
+        chip.title = option.label + " — " + option.cost + " tp";
+        chip.addEventListener("click", function (event) {
+          event.stopPropagation();
+          startAttack(def, option);
+        });
+        pick.appendChild(chip);
+      });
+      button.appendChild(pick);
+    }
     button.addEventListener("click", function () {
       startAttack(def);
     });
@@ -954,8 +1044,10 @@ function actNice() {
   if (NET.online) NET.send("next", netSnapshot());
 }
 
-function startAttack(def) {
+function startAttack(def, tier) {
   if (state.ko) return;
+  // a cost chip on the attack row picks the difficulty and its price
+  if (tier) def = Object.assign({}, def, { tier: tier.level, cost: tier.cost });
   // the versus screen is not a place to play a card
   if (state.introLock || state.introPlaying) return;
   const attacker = fight.turn;
@@ -1088,6 +1180,38 @@ function resolveAct(def, attacker) {
       if (typeof appendChatLine === "function") appendChatLine(attacker, line);
       if (typeof showChatBubble === "function") showChatBubble(attacker, line);
     }
+  } else if (def.id === "spamdeal") {
+    // DEAL: both players' attacks land one point harder for the rest of it
+    fight.dealPower = true;
+    const line = "DEAL! both of you hit harder now.";
+    if (typeof appendChatLine === "function") appendChatLine(attacker, line);
+    if (typeof showChatBubble === "function") showChatBubble(attacker, line);
+  } else if (def.id === "healdeal") {
+    // half a point of hp, and ten percent more mercy every single time
+    const cap = maxHpOf(attacker);
+    const mended = Math.min(cap, Math.round((fight.hp[attacker] + 0.5) * 10) / 10);
+    const gained = Math.round((mended - fight.hp[attacker]) * 10) / 10;
+    fight.hp[attacker] = mended;
+    fight.spamtonMercy = Math.min(100, (fight.spamtonMercy || 0) + 10);
+    const line = "HealDeal. +" + gained + " hp · mercy " + fight.spamtonMercy + "%";
+    if (typeof appendChatLine === "function") appendChatLine(attacker, line);
+    if (typeof showChatBubble === "function") showChatBubble(attacker, line);
+    if (fight.spamtonMercy >= 100 && !fight.spamtonTired) {
+      fight.spamtonTired = true;
+      window.setTimeout(function () {
+        const tired = "Spamton Got Tired!";
+        if (typeof appendChatLine === "function") appendChatLine(attacker, tired);
+        if (typeof showChatBubble === "function") showChatBubble(attacker, tired);
+      }, 900);
+    }
+  } else if (def.id === "hyperlink") {
+    // the secret act itself does nothing at all. the menu remembers it.
+    try {
+      localStorage.setItem("uwu-unlocked", "spamton");
+    } catch (error) {
+      /* private mode, the toast still shows */
+    }
+    spamtonUnlockedToast();
   } else if (def.id === "pirouette") {
     fight.whirl = foe;
   } else if (def.id === "deal") {
@@ -1457,6 +1581,7 @@ function endChallenge(result, mine) {
     def.kind === "carousel" ||
     def.kind === "blades" ||
     def.kind === "delusion" ||
+    def.kind === "spamton" ||
     def.kind === "duo"
   ) {
     const info =
@@ -3511,3 +3636,453 @@ NET.on("chat", function (message) {
   const panel = document.getElementById("chat-panel");
   if (!panel || panel.hidden) setChatPing(true);
 });
+
+/* ---------- spamton ---------- */
+
+function spamtonUnlockedToast() {
+  const toast = document.createElement("div");
+  toast.className = "secret-toast";
+  toast.textContent = "??? unlocked!";
+  document.body.appendChild(toast);
+  window.setTimeout(function () {
+    toast.classList.add("on");
+  }, 10);
+  window.setTimeout(function () {
+    toast.classList.remove("on");
+    window.setTimeout(function () {
+      toast.remove();
+    }, 400);
+  }, 2600);
+}
+
+// an act is a card, so the test room still needs a maker that just ends
+function makeSpamAct(stage, api) {
+  api.end({});
+  return {};
+}
+
+function makeSpamtonEnlarge(stage, api) {
+  return spamtonScene(stage, api, "vacuum");
+}
+
+function makeSpamtonMinitons(stage, api) {
+  return spamtonScene(stage, api, "minitons");
+}
+
+function makeSpamtonWords(stage, api) {
+  return spamtonScene(stage, api, "words");
+}
+
+var SPAMTON_WORDS = [
+  "SELL",
+  "KROMER",
+  "BIG SHOT",
+  "DEAL",
+  "PIPIS",
+  "NEO",
+  "WOW",
+  "[[HYPERLINK BLOCKED]]",
+  "$",
+  "FREE",
+  "NOW'S YOUR CHANCE",
+  "HEAVEN",
+];
+
+// all three of his attacks open the same way: four seconds of the box, four
+// frames of him changing, then the attack owns the rest of the timer
+function spamtonScene(stage, api, mode) {
+  const tier = (api.def && api.def.tier) || 2;
+  stage.classList.add("ch-spamton");
+
+  const soul = createSoulBox(stage, api, {
+    rect: { x: 0.05, y: 0.09, w: 0.6, h: 0.82 },
+  });
+  const box = soul.box;
+
+  const actor = document.createElement("img");
+  actor.className = "spam-actor";
+  actor.src = "assets/spamton/sprite.png";
+  actor.alt = "";
+  actor.draggable = false;
+  stage.appendChild(actor);
+
+  const head = document.createElement("img");
+  head.className = "spam-head";
+  head.alt = "";
+  head.draggable = false;
+  head.hidden = true;
+  stage.appendChild(head);
+
+  // the wedge drawn from the box's right edge into his mouth: the box's own
+  // right border is hidden while it is being drunk, so this is the stretched
+  // edge the player sees, tapering as it is pulled in
+  const throat = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  throat.setAttribute("class", "spam-throat");
+  const throatPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  throat.appendChild(throatPath);
+  stage.appendChild(throat);
+
+  const textbox = document.createElement("div");
+  textbox.className = "spam-textbox";
+  textbox.textContent = "[[ENLARGEN YOURSELVES]]";
+  stage.appendChild(textbox);
+
+  const frames = [
+    "assets/spamton/f1.png",
+    "assets/spamton/f2.png",
+    "assets/spamton/f3.png",
+    "assets/spamton/f4.png",
+  ];
+
+  let t = 0;
+  let at = 0;
+  let begun = false;
+  let shown = -1;
+  let mouthAt = 0;
+  let mouthOpen = false;
+  let hurtCd = 0;
+  let hits = 0;
+  let damage = 0;
+  let spawnAt = 0;
+  let groupAt = 0;
+  let wordAt = 0;
+  const objects = [];
+  const minitons = [];
+  const words = [];
+
+  function sizes() {
+    const r = box.getBoundingClientRect();
+    return { w: r.width, h: r.height, r: r };
+  }
+
+  function drawThroat() {
+    const st = stage.getBoundingClientRect();
+    const r = box.getBoundingClientRect();
+    const m = mouthPoint();
+    const x = r.right - st.left;
+    const top = r.top - st.top;
+    const bottom = r.bottom - st.top;
+    const mid = (top + bottom) / 2;
+    const half = (bottom - top) * 0.34;
+    throatPath.setAttribute(
+      "d",
+      "M " + x + " " + (mid - half) + " Q " + (x + 24) + " " + (mid - half * 0.5) + " " + m.x + " " + (m.y - 5) + " L " + m.x + " " + (m.y + 5) + " Q " + (x + 24) + " " + (mid + half * 0.5) + " " + x + " " + (mid + half) + " Z"
+    );
+  }
+
+  function mouthPoint() {
+    const st = stage.getBoundingClientRect();
+    const el = head.hidden ? actor : head;
+    const r = el.getBoundingClientRect();
+    return {
+      x: r.left - st.left + r.width * 0.24,
+      y: r.top - st.top + r.height * 0.54,
+    };
+  }
+
+  function soulHit(amount) {
+    if (hurtCd > 0 || api.isOver()) return;
+    hurtCd = 0.55;
+    damage += soul.hurt(amount);
+    hits += 1;
+  }
+
+  function soulStageSpot() {
+    const st = stage.getBoundingClientRect();
+    const r = box.getBoundingClientRect();
+    return { x: r.left - st.left + soul.x, y: r.top - st.top + soul.y };
+  }
+
+  function spawnObjects() {
+    const count = tier === 1 ? 12 : tier === 3 ? 20 : 15;
+    const st = stage.getBoundingClientRect();
+    const r = box.getBoundingClientRect();
+    const mouth = mouthPoint();
+    for (let i = 0; i < count; i += 1) {
+      const img = document.createElement("img");
+      img.className = "spam-object";
+      img.src = "assets/spamton/object.png";
+      img.alt = "";
+      img.draggable = false;
+      const x = r.left - st.left + 10 + Math.random() * Math.max(1, r.width - 20);
+      const y = r.top - st.top + 10 + Math.random() * Math.max(1, r.height - 20);
+      img.style.left = x + "px";
+      img.style.top = y + "px";
+      stage.appendChild(img);
+      objects.push({
+        el: img,
+        x: x,
+        y: y,
+        mouth: mouth,
+        age: 0,
+        seed: Math.random() * 6.28,
+        dead: false,
+      });
+    }
+  }
+
+  function spawnMiniton() {
+    if (api.isOver()) return;
+    const size = 34;
+    const ceiling = Math.random() < 0.5;
+    const img = document.createElement("img");
+    img.className = "spam-miniton";
+    img.src = "assets/spamton/miniton.png";
+    img.alt = "";
+    img.draggable = false;
+    img.style.width = size + "px";
+    img.style.height = size + "px";
+    img.style.transform = ceiling ? "rotate(180deg)" : "none";
+    box.appendChild(img);
+    const m = {
+      el: img,
+      size: size,
+      x: sizes().w + size,
+      y: 0,
+      vy: 0,
+      edge: ceiling ? "ceiling" : "floor",
+      state: "run",
+      wait: 0,
+      jumped: false,
+      dead: false,
+    };
+    img.style.left = m.x + "px";
+    img.style.top = m.y + "px";
+    minitons.push(m);
+  }
+
+  function spawnMinitonGroup() {
+    const count = tier === 1 ? 10 : tier === 3 ? 16 : 13;
+    for (let i = 0; i < count; i += 1) {
+      window.setTimeout(function () {
+        if (!api.isOver()) spawnMiniton();
+      }, i * 90);
+    }
+  }
+
+  function spawnWord() {
+    const text = SPAMTON_WORDS[Math.floor(Math.random() * SPAMTON_WORDS.length)];
+    const el = document.createElement("span");
+    el.className = "spam-word";
+    el.textContent = text;
+    box.appendChild(el);
+    const spot = sizes();
+    const w = {
+      el: el,
+      x: spot.w + 6,
+      y: 18 + Math.random() * Math.max(1, spot.h - 46),
+      seed: Math.random() * 6.28,
+      dead: false,
+    };
+    el.style.left = w.x + "px";
+    el.style.top = w.y + "px";
+    words.push(w);
+  }
+
+  // the head is a separate picture from the downer body: sit it on the neck
+  function placeHead() {
+    if (head.hidden || !actor.offsetWidth) return;
+    const ar = actor.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    head.style.bottom = Math.max(0, sr.bottom - ar.top - head.offsetHeight * 0.16) + "px";
+    head.style.right = Math.max(0, sr.right - ar.right - head.offsetWidth * 0.2) + "px";
+  }
+
+  function beginMain() {
+    textbox.hidden = true;
+    if (mode === "minitons") {
+      actor.hidden = true;
+      head.hidden = false;
+      head.classList.add("is-giant");
+      head.src = "assets/spamton/mouth1.png";
+      spawnMinitonGroup();
+    } else {
+      actor.src = "assets/spamton/body.png";
+      actor.classList.add("is-downer");
+      if (mode === "vacuum") box.classList.add("is-sucked");
+      head.hidden = false;
+      head.classList.add("is-puppet");
+      head.src = "assets/spamton/mouth1.png";
+      if (mode === "vacuum") spawnObjects();
+      else spawnWord();
+      window.requestAnimationFrame(placeHead);
+      window.setTimeout(placeHead, 120);
+    }
+  }
+
+  function tickObjects(delta) {
+    const spot = soulStageSpot();
+    objects.forEach(function (o) {
+      if (o.dead) return;
+      o.age += delta;
+      o.el.style.opacity = String(Math.min(1, o.age / 0.35));
+      if (o.age < 0.35) return;
+      const dx = o.mouth.x - o.x;
+      const dy = o.mouth.y - o.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const speed = (170 + tier * 45) * delta;
+      o.x += (dx / dist) * speed;
+      o.y += (dy / dist) * speed + Math.sin(t * 7 + o.seed) * 12 * delta;
+      o.el.style.left = o.x + "px";
+      o.el.style.top = o.y + "px";
+      if (Math.hypot(o.x - spot.x, o.y - spot.y) < 30) soulHit(2.5);
+      if (dist < 22) {
+        o.el.remove();
+        o.dead = true;
+      }
+    });
+  }
+
+  function tickMinitons(delta) {
+    const spot = sizes();
+    const speed = 150 + tier * 30;
+    minitons.forEach(function (m) {
+      if (m.dead) return;
+      const floorY = spot.h - m.size * 0.92;
+      const roofY = m.size * 0.08;
+      if (m.state === "run") {
+        m.x -= speed * delta;
+        m.y = m.edge === "floor" ? floorY : roofY;
+        if (!m.jumped && m.x < soul.x + 20 && m.x > soul.x - 28) {
+          m.state = "crouch";
+          m.wait = 0.22;
+        }
+      } else if (m.state === "crouch") {
+        m.wait -= delta;
+        m.y = (m.edge === "floor" ? floorY : roofY) + (m.edge === "floor" ? 5 : -5);
+        if (m.wait <= 0) {
+          m.state = "jump";
+          m.jumped = true;
+          m.vy = m.edge === "floor" ? -300 : 300;
+        }
+      } else {
+        m.vy += 900 * delta;
+        m.y += m.vy * delta;
+        m.x -= speed * 0.35 * delta;
+        if (m.edge === "floor" && m.y >= floorY) {
+          m.y = floorY;
+          m.vy = 0;
+          m.state = "run";
+        }
+        if (m.edge === "ceiling" && m.y <= roofY) {
+          m.y = roofY;
+          m.vy = 0;
+          m.state = "run";
+        }
+      }
+      m.el.style.left = m.x + "px";
+      m.el.style.top = m.y + "px";
+      const dx = m.x + m.size / 2 - soul.x;
+      const dy = m.y + m.size / 2 - soul.y;
+      if (Math.hypot(dx, dy) < (m.size + 26) * 0.6) soulHit(2.5);
+      if (m.x < -m.size * 2) {
+        m.el.remove();
+        m.dead = true;
+      }
+    });
+  }
+
+  function tickWords(delta) {
+    const speed = 180 + tier * 45;
+    words.forEach(function (w) {
+      if (w.dead) return;
+      w.x -= speed * delta;
+      const shake = Math.sin(t * 34 + w.seed) * 6;
+      w.el.style.left = w.x + "px";
+      w.el.style.top = w.y + shake + "px";
+      const cx = w.x + w.el.offsetWidth / 2;
+      const cy = w.y + w.el.offsetHeight / 2;
+      if (Math.hypot(cx - soul.x, cy - soul.y) < 34) soulHit(2.5);
+      if (w.x < -w.el.offsetWidth - 30) {
+        w.el.remove();
+        w.dead = true;
+      }
+    });
+  }
+
+  function tick(delta) {
+    if (api.isOver()) return;
+    t += delta;
+    hurtCd = Math.max(0, hurtCd - delta);
+
+    if (t < 4) return;
+    if (!begun) {
+      // four frames of the same animation at the exact spot he was standing
+      const frame = Math.min(3, Math.floor((t - 4) / 0.65));
+      if (frame !== shown) {
+        shown = frame;
+        actor.src = frames[frame];
+        head.hidden = true;
+      }
+      if (t >= 6.6) {
+        begun = true;
+        at = 0;
+        beginMain();
+      }
+      return;
+    }
+
+    at += delta;
+
+    if (mode === "vacuum") {
+      const pull = Math.min(1, at / 1.4);
+      box.style.transformOrigin = "right center";
+      box.style.transform =
+        "perspective(1200px) rotateY(" +
+        (-4 - 5 * pull) +
+        "deg) skewY(" +
+        Math.sin(t * 5) * 1.2 +
+        "deg)";
+      throat.style.opacity = String(pull * 0.9);
+      drawThroat();
+      tickObjects(delta);
+      spawnAt += delta;
+      if (spawnAt >= 2.2) {
+        spawnAt = 0;
+        spawnObjects();
+      }
+    } else if (mode === "minitons") {
+      mouthAt += delta;
+      if (mouthAt >= 0.09) {
+        mouthAt = 0;
+        mouthOpen = !mouthOpen;
+        head.src = "assets/spamton/" + (mouthOpen ? "mouth2" : "mouth1") + ".png";
+      }
+      head.style.transform =
+        "translateY(" + Math.sin(t * 9) * 5 + "px) scale(" + (1.16 + Math.sin(t * 6) * 0.03) + ")";
+      tickMinitons(delta);
+      groupAt += delta;
+      if (groupAt >= 3.2) {
+        groupAt = 0;
+        spawnMinitonGroup();
+      }
+    } else {
+      mouthAt += delta;
+      if (mouthAt >= 0.1) {
+        mouthAt = 0;
+        mouthOpen = !mouthOpen;
+        head.src = "assets/spamton/" + (mouthOpen ? "mouth2" : "mouth1") + ".png";
+      }
+      tickWords(delta);
+      wordAt += delta;
+      if (wordAt >= 0.42) {
+        wordAt = 0;
+        spawnWord();
+      }
+    }
+  }
+
+  return {
+    tick: tick,
+    report: function () {
+      return { hits: hits, damage: damage };
+    },
+    destroy: function () {
+      if (box) {
+        box.style.transform = "";
+        box.style.opacity = "";
+        box.classList.remove("is-sucked");
+      }
+    },
+  };
+}

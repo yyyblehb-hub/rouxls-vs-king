@@ -31,6 +31,8 @@ const audio = (function () {
     duo: "assets/themes/duo.mp3",
     spit: "assets/jevil-shot.mp3",
     gacha: "assets/gacha-click.m4a",
+    spamton: "assets/themes/spamton.mp3",
+    spamshop: "assets/themes/spamshop.mp3",
     // the room inbetween's own track
     room: "assets/room.mp3",
   };
@@ -165,7 +167,7 @@ const audio = (function () {
 
   let fadeTimer = null;
 
-  // the gacha room ducks the shop's music right down, then lifts it back
+  // the music ducks right down under whatever takes it over, then lifts it back
   function fadeMusic(target, ms) {
     try {
       const el = element();
@@ -226,6 +228,11 @@ const audio = (function () {
 
   function shop() {
     set("shop", [THEMES.tem]);
+  }
+
+  // the stall that buys temmy's out has its own track, and it only plays here
+  function spamShop() {
+    set("spamshop", [THEMES.spamshop]);
   }
 
   function fight(kind) {
@@ -639,6 +646,7 @@ const audio = (function () {
     startNow: startNow,
     menu: menu,
     shop: shop,
+    spamShop: spamShop,
     fight: fight,
     stopMusic: stopMusic,
     setSilent: setSilent,
@@ -943,6 +951,8 @@ function createSoulBox(stage, api, options) {
 
   soul.hurt = function (amount) {
     if (safe) return 0;
+    // spamton's DEAL: every hit either side lands hits harder
+    if (typeof fight !== "undefined" && fight && fight.dealPower) amount += 1;
     // the shield knocks the hit off before it ever reaches the heart
     if (shieldWrap) {
       soul.flash = 0.35;

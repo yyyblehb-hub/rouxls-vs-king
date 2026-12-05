@@ -3632,136 +3632,6 @@ textarea {
   font-size: clamp(14px, 2.1vmin, 19px);
 }
 
-/* ---------- gacha rooms: the list and the soundcheck ---------- */
-
-.groom-list {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  gap: clamp(8px, 1.6vmin, 14px);
-  width: min(100%, 560px);
-  margin: 0 auto;
-}
-
-/* the same framed button as the menu, stacked so two rooms fit a phone */
-.groom {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  min-height: clamp(62px, 9vh, 84px);
-  margin: 0;
-  padding: 4px clamp(10px, 2vmin, 16px);
-  border: 14px solid transparent;
-  border-image: url("assets/box.png") 30 fill stretch;
-  border-radius: 0;
-  background: #000000;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.groom-name {
-  font-size: clamp(16px, 2.6vmin, 22px);
-  line-height: 1.3;
-}
-
-.groom-note {
-  color: var(--dim);
-  font-size: clamp(10px, 1.6vmin, 13px);
-  line-height: 1.4;
-}
-
-.groom.is-locked {
-  color: var(--dim);
-}
-
-.groom.sel,
-.groom:hover,
-.groom:focus-visible {
-  color: var(--accent);
-  filter: brightness(1.35);
-}
-
-.groom.sel.is-locked {
-  color: var(--dim);
-}
-
-.groom-now {
-  margin: 0;
-  text-align: center;
-  color: var(--dim);
-  font-size: clamp(11px, 1.7vmin, 14px);
-  line-height: 1.4;
-}
-
-.sound-hint {
-  flex: 0 0 auto;
-  margin: 0;
-  text-align: center;
-  color: var(--dim);
-  font-size: clamp(10px, 1.6vmin, 13px);
-  line-height: 1.4;
-}
-
-.sound-list {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: clamp(6px, 1vmin, 10px);
-  width: min(100%, 620px);
-  min-height: 0;
-  margin: 0 auto;
-  padding: 0 2px 6px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  list-style: none;
-}
-
-.sound-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: clamp(44px, 6.4vh, 56px);
-  margin: 0;
-  padding: 2px clamp(8px, 1.8vmin, 14px);
-  border: 12px solid transparent;
-  border-image: url("assets/box.png") 30 fill stretch;
-  border-radius: 0;
-  background: #000000;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.sound-name {
-  min-width: 0;
-  font-size: clamp(13px, 2.1vmin, 18px);
-  line-height: 1.3;
-}
-
-.sound-tag {
-  flex: 0 0 auto;
-  color: var(--dim);
-  font-size: clamp(9px, 1.4vmin, 12px);
-  line-height: 1.3;
-}
-
-/* the one that is playing right now */
-.sound-row.is-on {
-  color: var(--accent);
-  filter: brightness(1.35);
-}
-
 /* a drop in the room connection, said out loud on any screen */
 .net-banner {
   position: fixed;
@@ -3887,4 +3757,223 @@ textarea {
   .board {
     gap: clamp(10px, 2vh, 26px);
   }
+}
+
+/* ---------- spamton ---------- */
+
+/* the actor stands in the arena to the right of the box; body, head and mouth
+   are separate pieces so the puppet can open and close while it bobs */
+.spam-actor {
+  position: absolute;
+  z-index: 2;
+  right: 4%;
+  bottom: 6%;
+  width: 30%;
+  height: auto;
+  max-height: 68%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.spam-actor.is-downer {
+  width: 31%;
+  max-height: 56%;
+}
+
+.spam-head {
+  position: absolute;
+  z-index: 2;
+  right: 5%;
+  bottom: 0;
+  width: 30%;
+  transform-origin: center;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.spam-head.is-puppet {
+  width: 30%;
+}
+
+.spam-head.is-giant {
+  right: 1%;
+  bottom: 24%;
+  width: 32%;
+}
+
+.spam-textbox {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  z-index: 4;
+  width: min(82%, 430px);
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 5px solid #ffffff;
+  background: #000000;
+  color: #ffffff;
+  font-size: clamp(13px, 2.4vmin, 20px);
+  line-height: 1.35;
+  text-align: center;
+}
+
+.spam-object {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  image-rendering: pixelated;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.spam-miniton {
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.spam-word {
+  position: absolute;
+  color: #ffffff;
+  font-size: clamp(12px, 2.2vmin, 18px);
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tp-tiers {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.tp-tier {
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  color: var(--dim);
+  font-size: 0.72em;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.tp-tier:hover,
+.tp-tier:focus-visible {
+  color: var(--accent);
+}
+
+.secret-toast {
+  position: fixed;
+  left: 50%;
+  top: 16%;
+  z-index: 90;
+  padding: 8px 16px;
+  border: 3px solid #ffffff;
+  background: #000000;
+  color: #ffffff;
+  font-size: clamp(13px, 2.2vmin, 18px);
+  transform: translate(-50%, -6px);
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none;
+}
+
+.secret-toast.on {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+.spam-throat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.spam-throat path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* while the vacuum has it, the box's own right edge is the throat's edge */
+.sb-box.is-sucked {
+  border-right-color: transparent;
+}
+
+/* ---------- spamton's stall ---------- */
+
+/* his cover is a wide loop, 720x306 */
+#screen-menu .stage.shop-spam {
+  aspect-ratio: 720 / 306;
+}
+
+/* the sunset shop's grid: two equal cells a row. the code field and OUR DEAL
+   share a row, so they are the same size by construction. announcements and
+   achievements are not sold here, so the puppets take the row below alone */
+#screen-menu.shop-spam .menu-join {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#screen-menu.shop-spam .menu-join .menu-choice[data-action="characters"] {
+  grid-column: 1 / -1;
+}
+
+#screen-menu.shop-spam .menu-mail,
+#screen-menu.shop-spam .menu-choice[data-action="achievements"],
+#screen-menu.shop-spam .fan-open {
+  display: none;
+}
+
+/* his words are long, so the text wraps instead of shrinking: the buttons keep
+   the sunset shop's size and lettering, only the line box is allowed to breathe */
+#screen-menu.shop-spam .menu-join .menu-choice {
+  line-height: 1.15;
+  text-align: center;
+  justify-content: center;
+  white-space: normal;
+  padding: 0 clamp(4px, 1.2vmin, 10px);
+}
+
+/* a four digit code still sits in the field at the shop's usual size; only the
+   long sales pitch in the placeholder steps down to fit half a row */
+#screen-menu.shop-spam .menu-code {
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+#screen-menu.shop-spam .menu-code::placeholder {
+  font-size: clamp(9px, 2.4vw, 18px);
+  letter-spacing: 0.02em;
+}
+
+/* he talks a lot: the box gives the pitch room without swallowing the stall */
+#screen-menu.shop-spam .menu-boxes .dialogue {
+  min-height: clamp(96px, 18vh, 156px);
+}
+
+#screen-menu.shop-spam .line {
+  font-size: clamp(17px, 2.9vmin, 26px);
+  line-height: 1.45;
+}
+
+/* the replacement and the keygen own the stall: the rest waits its turn */
+#screen-menu.is-busy .menu-choices,
+#screen-menu.is-busy .menu-leave,
+#screen-menu.is-busy .menu-more {
+  pointer-events: none;
+  opacity: 0.3;
+}
+
+/* OUR DEAL is the code field's twin: same row height, whatever the screen */
+#screen-menu.shop-spam .menu-code,
+#screen-menu.shop-spam .menu-deal {
+  height: clamp(52px, 6.8vh, 64px);
+  min-height: 0;
 }

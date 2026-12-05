@@ -9,6 +9,12 @@ const CHARACTERS = [
   },
   { id: "queen", name: "queen", src: "assets/queen.jpg" },
   { id: "jevil", name: "jevil", src: "assets/jevil.jpg", theme: "jevil" },
+  {
+    id: "spamton",
+    name: "spamton",
+    src: "assets/spamton/icon.png",
+    theme: "spamton",
+  },
   // rudinn and hathy fight as one: one card, one soundtrack, both of them on it
   {
     id: "duo",
@@ -28,8 +34,6 @@ const screens = {
   mail: document.getElementById("screen-mail"),
   letter: document.getElementById("screen-letter"),
   fan: document.getElementById("screen-fan"),
-  grooms: document.getElementById("screen-grooms"),
-  sound: document.getElementById("screen-sound"),
   ach: document.getElementById("screen-ach"),
   room: document.getElementById("screen-room"),
   select: document.getElementById("screen-select"),
@@ -269,88 +273,6 @@ function closeAchPanel() {
   if (close) close.addEventListener("click", closeAchPanel);
 })();
 
-/* ---------- gacha rooms: the list and the soundcheck ---------- */
-
-// two wins open the soundcheck: every track and every sound in the game, one tap
-// each, played through its own element so the stall's music is never touched
-const SOUND_LIBRARY = [
-  { key: "menu", name: "the sunset stall", music: true },
-  { key: "tem", name: "col tem geym", music: true },
-  { key: "rouxls", name: "rouxls kaard", music: true },
-  { key: "king", name: "king", music: true },
-  { key: "queen", name: "queen", music: true },
-  { key: "lancer", name: "lancer", music: true },
-  { key: "jevil", name: "jevil", music: true },
-  { key: "box", name: "the bout", music: true },
-  { key: "ult", name: "the ultimate", music: true },
-  { key: "win", name: "victory", music: false },
-  { key: "dig", name: "the dig", music: false },
-  { key: "flash", name: "flashbang", music: false },
-  { key: "laugh", name: "laugh", music: false },
-  { key: "shoot", name: "shot", music: false },
-  { key: "spit", name: "spit", music: false },
-  { key: "gacha", name: "gacha click", music: false },
-];
-
-const SOUND_WINS = 2;
-
-function soundUnlocked() {
-  return winsOf(readWins()) >= SOUND_WINS;
-}
-
-function paintGrooms() {
-  const wins = winsOf(readWins());
-  const open = wins >= SOUND_WINS;
-  const row = document.querySelector('#groom-list .groom[data-room="sound"]');
-  if (row) {
-    row.classList.toggle("is-locked", !open);
-    const note = row.querySelector(".groom-note");
-    if (note) {
-      note.textContent = open
-        ? "every track and every sound"
-        : wins + " / " + SOUND_WINS + " wins";
-    }
-  }
-  const line = document.getElementById("groom-now");
-  if (line) {
-    line.textContent = open
-      ? "the soundcheck is open"
-      : "wins: " + wins + " — soundcheck at " + SOUND_WINS;
-  }
-}
-
-function renderSound() {
-  const list = document.getElementById("sound-list");
-  if (!list) return;
-  list.textContent = "";
-  SOUND_LIBRARY.forEach(function (track) {
-    const row = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "sound-row";
-    button.dataset.sound = track.key;
-
-    const name = document.createElement("span");
-    name.className = "sound-name";
-    name.textContent = track.name;
-
-    const tag = document.createElement("span");
-    tag.className = "sound-tag";
-    tag.textContent = track.music ? "music" : "sound";
-
-    button.appendChild(name);
-    button.appendChild(tag);
-    button.addEventListener("click", function () {
-      const playing = audio.preview(track.key, track.music);
-      document.querySelectorAll("#sound-list .sound-row").forEach(function (other) {
-        other.classList.toggle("is-on", other === button && !!playing);
-      });
-    });
-    row.appendChild(button);
-    list.appendChild(row);
-  });
-}
-
 /* thick down arrow: only shows while the menu has options below the fold */
 const menuMore = document.getElementById("menu-more");
 const menuScreen = document.getElementById("screen-menu");
@@ -374,7 +296,26 @@ if (menuMore && menuScreen) {
 /* ---------- the two shopkeepers ---------- */
 
 // one talks quiet and wistful, the other is a temmie: every line they say
-// keeps the same voice as the welcome they greet you with
+// keeps the same voice as the welcome they greet you with. the third one only
+// moves in after the hyperlink, and he never stops selling
+const SPAM_LINES = [
+  "HEY HEY!! WELCOME TO THE [[NUMBER ONE]] SHOP!!",
+  "YOU LOOK LIKE A [[BIG SHOT]] IN THE MAKING!!",
+  "DON'T MISS THIS [[LIMITED TIME]] OFFER!!",
+  "ONLY TODAY!! ONLY FOR [[YOU]]!!",
+  "MY FRIEND, YOU'RE ABOUT TO MAKE A [[GREAT DEAL]]!!",
+  "CLICK THAT BUTTON!! IT'S [[100% FREE]]!!",
+  "I CAN SEE THE [[PROFIT]] ALREADY!!",
+  "WHAT ARE YOU WAITING FOR?! THE [[DEAL]] WON'T WAIT!!",
+  "WELCOME TO THE WORLD OF [[FREEDOM]]!!",
+  "YOU AND ME? WE'RE GOING TO BE [[VERY RICH]]!!",
+];
+
+// the menu remembers the secret act, and then remembers the deal itself
+const SPAM_KEY = "uwu-unlocked";
+const SPAM_REPLACED_KEY = "uwu-spam-replaced";
+const SPAM_DEAL_KEY = "uwu-spam-deal";
+
 const SHOP = {
   sunset: {
     welcome: "* The sunset... It's breathtaking, isn't it?",
@@ -384,8 +325,6 @@ const SHOP = {
       return "* Knocking on " + code + "... let's see who answers.";
     },
     noRoom: "* Nobody answered... there's no room like that.",
-    gacha: "* That room stays shut... come back once you've won two.",
-    sound: "* Soundcheck...? Two wins, and the speakers are yours.",
   },
   tem: {
     welcome: function () {
@@ -398,8 +337,18 @@ const SHOP = {
       return "* nok nok on " + code + "!!! tem bein door now...";
     },
     noRoom: "* NUUU!!! no room... tem sad now...",
-    gacha: "* LOKD!!!! u need 2 WIN first... then tem open... promise!!!",
-    sound: "* SOUNDCHEC!!! 2 WIN!!! u not 2!!! com bak latr!!!",
+  },
+  // spamton: all caps, all sales, all the time
+  spam: {
+    welcome: function () {
+      return SPAM_LINES[Math.floor(Math.random() * SPAM_LINES.length)];
+    },
+    codeAsk: "ENTER THE [[Code]]!! FOUR [[Digits]]!! DON'T BE SHY!!",
+    codeShort: "THAT'S NOT A [[Valid Code]]!! FOUR!! FOUR [[Digits]]!!",
+    knocking: function (code) {
+      return "KNOCK KNOCK!! [[Calling]] " + code + "!! PICK UP, [[Friend]]!!";
+    },
+    noRoom: "NOBODY HOME?! [[404]]!! WRONG [[Door]]!!",
   },
 };
 
@@ -408,34 +357,277 @@ function temShop() {
   return !!(stage && stage.classList.contains("shop-2"));
 }
 
+function spamShopOn() {
+  const stage = document.querySelector("#screen-menu .stage");
+  return !!(stage && stage.classList.contains("shop-spam"));
+}
+
+// the tem stall, or the tycoon who bought it out from under her
+function stallIsTem() {
+  const stage = document.querySelector("#screen-menu .stage");
+  return !!(
+    stage && (stage.classList.contains("shop-2") || stage.classList.contains("shop-spam"))
+  );
+}
+
+function spamShopUnlocked() {
+  try {
+    return window.localStorage.getItem(SPAM_KEY) === "spamton";
+  } catch (error) {
+    return false;
+  }
+}
+
+function spamFlag(key) {
+  try {
+    return window.localStorage.getItem(key) === "1";
+  } catch (error) {
+    return false;
+  }
+}
+
+function setSpamFlag(key) {
+  try {
+    window.localStorage.setItem(key, "1");
+  } catch (error) {
+    /* private mode: the shop just will not remember it */
+  }
+}
+
+// temmy's stall is spamton's once the hyperlink has been used; pink's is pink's
+function shopFor(which) {
+  return which === "tem" && spamShopUnlocked() ? "spam" : which;
+}
+
 function shopSays(key, arg) {
-  const voice = SHOP[temShop() ? "tem" : "sunset"];
+  const voice = spamShopOn()
+    ? SHOP.spam
+    : SHOP[temShop() ? "tem" : "sunset"];
   const line = voice[key] || voice.welcome;
   return typeof line === "function" ? line(arg) : line;
 }
 
 // whichever stall is standing behind the menu right now
-function showShop(which) {
+function showShop(which, arriving) {
   const stage = document.querySelector("#screen-menu .stage");
   const video = document.getElementById("shop-video");
   const image = document.getElementById("shop-image");
+  const spamVideo = document.getElementById("spam-video");
   if (!stage || !video || !image) return;
   const tem = which === "tem";
+  const spam = which === "spam";
   // before your first win she has her old stall; after it, the money one
   const rich = tem && winsOf(readWins()) >= 1;
   const art = rich ? "assets/shop-rich.webp" : "assets/shop2.webp";
   stage.classList.toggle("shop-2", tem);
   stage.classList.toggle("shop-rich", rich);
+  stage.classList.toggle("shop-spam", spam);
   if (image.getAttribute("src") !== art) image.src = art;
-  video.classList.toggle("is-hidden", tem);
+  video.classList.toggle("is-hidden", tem || spam);
   image.classList.toggle("is-hidden", !tem);
-  if (tem) {
+  if (spamVideo) spamVideo.classList.toggle("is-hidden", !spam);
+  if (tem || spam) {
     video.pause();
   } else {
     video.muted = true;
     const p = video.play();
     if (p && p.catch) p.catch(function () {});
   }
+  if (spam && spamVideo) {
+    // his stall is a cover loop: it only stops looping while the replacement
+    // video is playing, so it can hand over to the shop floor when it ends
+    if (spamVideo.getAttribute("src") !== "assets/spamton/shop.mp4") {
+      spamVideo.src = "assets/spamton/shop.mp4";
+    }
+    spamVideo.loop = !arriving;
+    spamVideo.muted = true;
+    if (!arriving) spamVideo.currentTime = 0;
+    const played = spamVideo.play();
+    if (played && played.catch) played.catch(function () {});
+  } else if (spamVideo) {
+    spamVideo.pause();
+  }
+  paintShopLanguage(spam);
+}
+
+// the shop floor's own words. the buttons keep their work, just not their names
+function paintShopLanguage(spam) {
+  const menu = document.getElementById("screen-menu");
+  const create = document.querySelector('#screen-menu .menu-choice[data-action="create"]');
+  const chars = document.querySelector('#screen-menu .menu-choice[data-action="characters"]');
+  const leave = document.querySelector("#screen-menu .menu-leave");
+  const code = document.getElementById("room-code-input");
+  const deal = document.getElementById("menu-deal");
+
+  if (menu) menu.classList.toggle("shop-spam", !!spam);
+  if (create) create.textContent = spam ? "[[Local Singles In Your Lobby]]" : "create lobby";
+  if (chars) chars.textContent = spam ? "[[Playable Puppets]]" : "characters";
+  if (leave) leave.textContent = spam ? "ESCAPE" : "leave";
+  if (code) code.placeholder = spam ? "[[100% Free Source Code]]" : "CODE";
+  // the deal is a one-time offer: once it has been taken, the button is gone
+  if (deal) deal.hidden = !spam || spamFlag(SPAM_DEAL_KEY);
+  if (spam) spamLeaveTaps = 0;
+}
+
+/* ---------- spamton's stall ---------- */
+
+let spamLeaveTaps = 0;
+let spamArriving = false;
+let dealPlaying = false;
+let dealWatch = 0;
+
+// the first time his stall stands where temmy's did, the replacement video is
+// the whole shop: no buttons, no music, just him moving in
+function playSpamArrival() {
+  const menu = document.getElementById("screen-menu");
+  const video = document.getElementById("spam-video");
+  const line = document.getElementById("menu-line");
+  if (!video) return;
+
+  spamArriving = true;
+  if (menu) menu.classList.add("is-busy");
+  showShop("spam", true);
+  if (line) {
+    clearInterval(state.typing);
+    line.dataset.full = "";
+    line.typedAfter = null;
+    line.textContent = "";
+  }
+  audio.stopMusic();
+
+  let done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(watch);
+    video.onended = null;
+    spamArriving = false;
+    setSpamFlag(SPAM_REPLACED_KEY);
+    if (menu) menu.classList.remove("is-busy");
+    showShop("spam");
+    typeLine(document.getElementById("menu-line"), shopSays("welcome"));
+    audio.spamShop();
+  }
+
+  // if the clip will not play at all, the stall still opens for business
+  const watch = setTimeout(finish, 21000);
+  video.onended = finish;
+  const played = video.play();
+  if (played && played.catch) played.catch(finish);
+}
+
+// ESCAPE is not an exit: the deal is still on the table
+function spamLeave() {
+  const line = codeLine();
+  spamLeaveTaps += 1;
+  if (spamLeaveTaps === 1) {
+    typeLine(
+      line,
+      "WAIT!! DON'T CLICK [[Close Window (X)]]!! YOU'LL MISS OUT ON [[Unbelievable Deals]]!!"
+    );
+    return;
+  }
+  typeLine(
+    line,
+    "DON'T FORGET TO [Like and Subscribe] FOR MORE [Hyperlink Blocked]!",
+    leaveSpamShop
+  );
+}
+
+// the second try really does close the window: black, then pink's stall
+function leaveSpamShop() {
+  const fade = document.getElementById("screen-fade");
+  const menu = document.getElementById("screen-menu");
+  if (menu) menu.classList.add("is-busy");
+  if (!fade) {
+    nextShopkeeper();
+    return;
+  }
+  fade.classList.add("is-on");
+  setTimeout(function () {
+    if (state.roomTrip) return;
+    showShop("sunset");
+    typeLine(document.getElementById("menu-line"), shopSays("welcome"));
+    audio.menu();
+    if (menu) menu.classList.remove("is-busy");
+    setTimeout(function () {
+      fade.classList.remove("is-on");
+    }, 320);
+  }, 1200);
+}
+
+// OUR DEAL: the keygen plays over the shop, the shop's music gets out of its way
+function startOurDeal() {
+  const menu = document.getElementById("screen-menu");
+  const stage = document.querySelector("#screen-menu .stage");
+  const video = document.getElementById("spam-video");
+  const line = document.getElementById("menu-line");
+  if (!video || !stage || !menu) return;
+  if (!spamShopOn() || spamFlag(SPAM_DEAL_KEY)) return;
+
+  dealPlaying = true;
+  menu.classList.add("is-busy");
+  audio.stopMusic();
+  video.onended = null;
+  video.loop = false;
+  video.muted = false;
+  video.volume = 0.9;
+  video.src = "assets/spamton/keygen.mp4";
+  video.currentTime = 0;
+  video.onended = finishOurDeal;
+  const played = video.play();
+  if (played && played.catch) played.catch(finishOurDeal);
+  typeLine(line, "KEYGEN");
+  dealWatch = setTimeout(finishOurDeal, 33000);
+}
+
+function finishOurDeal() {
+  if (!dealPlaying) return;
+  dealPlaying = false;
+  clearTimeout(dealWatch);
+
+  const video = document.getElementById("spam-video");
+  const line = document.getElementById("menu-line");
+  if (video) {
+    video.onended = null;
+    video.muted = true;
+    video.loop = true;
+    video.src = "assets/spamton/shop.mp4";
+    video.currentTime = 0;
+    const played = video.play();
+    if (played && played.catch) played.catch(function () {});
+  }
+  // the stall stays closed until the blackout has come and gone. the offer is
+  // spent: the button does not come back, and the attack it bought is
+  // remembered for later
+  setSpamFlag(SPAM_DEAL_KEY);
+  const deal = document.getElementById("menu-deal");
+  if (deal) deal.hidden = true;
+
+  // keygen over, the stall's own track picks up again, and only in his shop
+  audio.spamShop();
+
+  typeLine(
+    line,
+    "[[DEAL]] GONE [RIGHT]? for you to watch me [[GLIMMER]]",
+    blackoutSpamShop
+  );
+}
+
+// the screen goes black, and the shop is exactly where it was
+function blackoutSpamShop() {
+  const fade = document.getElementById("screen-fade");
+  const menu = document.getElementById("screen-menu");
+  if (!fade) {
+    if (menu) menu.classList.remove("is-busy");
+    return;
+  }
+  fade.classList.add("is-on");
+  setTimeout(function () {
+    typeLine(document.getElementById("menu-line"), shopSays("welcome"));
+    if (menu) menu.classList.remove("is-busy");
+    fade.classList.remove("is-on");
+  }, 1200);
 }
 
 // every screen is stacked at full size whether it is showing or not, so the
@@ -455,9 +647,14 @@ function enter(name) {
     paintWinCount();
     paintAdmin();
     selectOption("menu", 0);
-    // once you have a win, temmie's stall is the one you walk back into
-    showShop(winsOf(readWins()) >= 1 ? "tem" : "sunset");
-    typeLine(document.getElementById("menu-line"), shopSays("welcome"));
+    // once you have a win, temmie's stall is the one you walk back into. if
+    // the hyperlink has been used, the tycoon is still moving in
+    const which = shopFor(winsOf(readWins()) >= 1 ? "tem" : "sunset");
+    if (which === "spam" && !spamFlag(SPAM_REPLACED_KEY)) playSpamArrival();
+    else {
+      showShop(which);
+      typeLine(document.getElementById("menu-line"), shopSays("welcome"));
+    }
   }
   if (name === "create") {
     selectOption("create", 0);
@@ -488,8 +685,6 @@ function enter(name) {
     introAudio();
   }
   if (name === "fight") renderFight();
-  if (name === "grooms") paintGrooms();
-  if (name === "sound") renderSound();
 
   if (name === "win") return;
   if (name === "fight" || name === "challenge") {
@@ -497,10 +692,15 @@ function enter(name) {
     return;
   }
   if (name === "menu") {
-    if (temShop()) audio.shop();
+    if (spamArriving) audio.stopMusic();
+    else if (spamShopOn()) audio.spamShop();
+    else if (temShop()) audio.shop();
     else audio.menu();
     return;
   }
+  // the character list and the announcement board are still the stall: the
+  // music carries on under them instead of being cut at the door
+  if (name === "chars" || name === "mail" || name === "letter") return;
   // every other button leaves the stall behind: walk off the menu and the
   // music stops where it is instead of running on under the next screen
   if (audio.stopPreview) audio.stopPreview();
@@ -724,27 +924,39 @@ function renderChars() {
   if (!roster) return;
   roster.innerHTML = "";
 
+  // his stall sells one puppet and one puppet only: no request tab, no roster
+  const menu = document.getElementById("screen-menu");
+  const spamOnly = !!(menu && menu.classList.contains("shop-spam"));
+
   // the request tab always sits at the top of the character list: a big plus
   // with its name beside it, no frame around either
-  const ask = document.createElement("button");
-  ask.type = "button";
-  ask.className = "rchar req-tab";
-  ask.setAttribute("aria-label", "request a character");
-  const plus = document.createElement("span");
-  plus.className = "req-plus";
-  plus.textContent = "+";
-  const askLabel = document.createElement("span");
-  askLabel.className = "cname";
-  askLabel.textContent = "Request a character";
-  ask.appendChild(plus);
-  ask.appendChild(askLabel);
-  ask.addEventListener("click", function () {
-    resetRequest();
-    go("request");
-  });
-  roster.appendChild(ask);
+  if (!spamOnly) {
+    const ask = document.createElement("button");
+    ask.type = "button";
+    ask.className = "rchar req-tab";
+    ask.setAttribute("aria-label", "request a character");
+    const plus = document.createElement("span");
+    plus.className = "req-plus";
+    plus.textContent = "+";
+    const askLabel = document.createElement("span");
+    askLabel.className = "cname";
+    askLabel.textContent = "Request a character";
+    ask.appendChild(plus);
+    ask.appendChild(askLabel);
+    ask.addEventListener("click", function () {
+      resetRequest();
+      go("request");
+    });
+    roster.appendChild(ask);
+  }
 
-  CHARACTERS.forEach(function (character) {
+  const list = spamOnly
+    ? CHARACTERS.filter(function (character) {
+        return character.id === "spamton";
+      })
+    : CHARACTERS;
+
+  list.forEach(function (character) {
     const unlocked = !character.locked;
     const card = document.createElement("div");
     card.className = "rchar plain" + (unlocked ? "" : " is-locked");
@@ -924,6 +1136,17 @@ function requestById(id) {
       return req.id === id;
     })[0] || null
   );
+}
+
+// only the shopkeeper's phone shows the delete button; the board itself is a
+// local list, so dropping a post is just writing the list back without it
+function deleteMail(post) {
+  const list = readMail().filter(function (entry) {
+    return post.id ? entry.id !== post.id : entry.at !== post.at;
+  });
+  saveMail(list);
+  paintAnnBadge();
+  renderMail();
 }
 
 function markAnswered(id) {
@@ -1106,6 +1329,20 @@ function renderMail() {
       tag.textContent = item.att.name || "picture";
       frame.appendChild(tag);
       row.appendChild(frame);
+    }
+
+    if (isAdmin()) {
+      const actions = document.createElement("div");
+      actions.className = "fan-actions";
+      const drop = document.createElement("button");
+      drop.type = "button";
+      drop.className = "opt fan-drop";
+      drop.textContent = "delete";
+      drop.addEventListener("click", function () {
+        deleteMail(item);
+      });
+      actions.appendChild(drop);
+      row.appendChild(actions);
     }
 
     list.appendChild(row);
@@ -1678,13 +1915,18 @@ function nextShopkeeper() {
   setTimeout(function () {
     // the room took over the fade while this was waiting: leave it alone
     if (state.roomTrip) return;
-    const second = !temShop();
-    showShop(second ? "tem" : "sunset");
-
-    typeLine(document.getElementById("menu-line"), shopSays("welcome"));
-
-    if (second) audio.shop();
-    else audio.menu();
+    // pink and the tem stall trade places, but the tem stall may be spamton's
+    // now, and his first appearance is a whole video of its own
+    const next = shopFor(stallIsTem() ? "sunset" : "tem");
+    if (next === "spam" && !spamFlag(SPAM_REPLACED_KEY)) {
+      playSpamArrival();
+    } else {
+      showShop(next);
+      typeLine(document.getElementById("menu-line"), shopSays("welcome"));
+      if (next === "spam") audio.spamShop();
+      else if (next === "tem") audio.shop();
+      else audio.menu();
+    }
 
     setTimeout(function () {
       fade.classList.remove("is-on");
@@ -2193,11 +2435,18 @@ window.addEventListener("orientationchange", updateDeviceNote);
 updateDeviceNote();
 
 function act(action) {
+  // the replacement video and the keygen own the stall while they run
+  if (spamArriving || dealPlaying) return;
   if (action === "create") {
     createRoom();
     return;
   }
   if (action === "leave") {
+    // the deal is still on the table: he is not letting you walk out yet
+    if (spamShopOn() && !spamFlag(SPAM_DEAL_KEY)) {
+      spamLeave();
+      return;
+    }
     // ten taps in a row and the stall is left standing: each dimension is a
     // one-time thing, unless admin mode is on and knows better
     if (!roomBusy && noteLeaveTap()) {
@@ -2218,6 +2467,10 @@ function act(action) {
     go("menu");
   }
   if (action === "characters") go("chars");
+  if (action === "deal") {
+    startOurDeal();
+    return;
+  }
   if (action === "request") go("request");
   if (action === "mail") go("mail");
   if (action === "write") {
@@ -2232,30 +2485,6 @@ function act(action) {
     return;
   }
   if (action === "achievements") go("ach");
-  if (action === "gacha") {
-    if (!soundUnlocked()) {
-      typeLine(codeLine(), shopSays("gacha"));
-      return;
-    }
-    paintGrooms();
-    go("grooms");
-    return;
-  }
-  if (action === "gacha-rooms") {
-    paintGrooms();
-    go("grooms");
-    return;
-  }
-  if (action === "room-sound") {
-    if (!soundUnlocked()) {
-      const line = document.getElementById("groom-now");
-      if (line) line.textContent = shopSays("sound");
-      return;
-    }
-    renderSound();
-    go("sound");
-    return;
-  }
   if (action === "rematch") {
     if (NET.online) NET.send("rematch");
     startRematch();
